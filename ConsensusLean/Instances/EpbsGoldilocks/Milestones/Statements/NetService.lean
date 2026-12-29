@@ -79,16 +79,6 @@ structure NetService (g z : Time) : Prop where
       ∃ k ≤ j, ProcessAttAt r y k a ∧
         evtTime r k < deadline r y k (max (evtTime r i) g) ((ep.fgDelay : Time) * r.1.ΔAC)
 
-/-- Post-GST relay through `z` is an instance of the block row, not another premise. -/
-theorem NetService.relay {g z} (h : NetService r g z) {x i B}
-    (hx : r.2.point.HonestAt x (evtTime r i))
-    (hb : AcceptAt r x i B) (_hg : g ≤ evtTime r i) {y j} (hy : r.2.point.HonestAt y (evtTime r j))
-    (hc : IsCall r y j) (hz : evtTime r j ≤ z)
-    (hd : deadline r y j (max (evtTime r i) g) r.1.ΔAC ≤ evtTime r j)
-    (ha : Goldilocks.Anc (HonestBlocks r) (Reads.atCut r y j).node.fg.F B) :
-    ∃ k ≤ j, AcceptAt r y k B ∧ evtTime r k < deadline r y k (max (evtTime r i) g) r.1.ΔAC :=
-  h.block x i B hx (Or.inl hb) y j hy hc hz hd ha
-
 def resetCut (g : Time) : Time := 4*r.1.ΔAC*(((max g 0)/(4*r.1.ΔAC)).toNat + 3 : Nat)
 
 noncomputable def resetHeight (g : Time) := sSup {h | ∃ y, r.2.point.HonestAt y (resetCut r g) ∧

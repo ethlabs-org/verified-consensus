@@ -30,9 +30,9 @@ noncomputable def goldilocks (k c : Nat) (committee : Nat → Set V) (rank : B �
   let count := fun (_ : Nat) (A : Set V) => A.ncard
   (byWalkIn count rank Φ dom).with ((locks count committee k c).within Φ) twoProposals
 
-/-- The others are fewer than half of the committee in every slot. -/
-def FewOthers (committee : Nat → Set V) (r : Run V B) : Prop :=
-  ∀ s, 2 * (r.others s).ncard < (committee s).ncard
+/-- The others are fewer than half of the committee in every slot from `g` on. -/
+def FewOthers (committee : Nat → Set V) (r : Run V B) (g : Nat := 0) : Prop :=
+  Chain.FewOthers (fun _ A => A.ncard) committee r.others g
 
 /-- **A run of the level**: the rules of the chain, of finality, and of what nodes know, with more
 than a third of the validators honest. -/

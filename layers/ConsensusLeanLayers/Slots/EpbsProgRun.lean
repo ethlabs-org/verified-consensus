@@ -133,7 +133,7 @@ theorem done_succ (v : V) (s d k : Nat) (h : (params r).slot (evtTime r k) = s �
   · simp [hs, h.resolve_left hs]
 
 /-- **An event** carries the node on, and each call finds it so. -/
-theorem Prog.event (hc : Clean r) {c W η : Time} {v : V} {s k : Nat} {ms : List (Time × Moment r)} {w₁ w₂ : List (Write V (Spot r))}
+theorem Prog.event (hc : Faithful r) {c W η : Time} {v : V} {s k : Nat} {ms : List (Time × Moment r)} {w₁ w₂ : List (Write V (Spot r))}
     (hT : ∀ ev, r.2.events[k]? = some ev → ev.node = v → ev.phase ≠ 0 → (params r).slot (evtTime r k) = s + 1 ∧ evtTime r k < time r (4 * s + 6)) (P : Prog r c W η v s ms w₁ w₂ (cutAt r v k)) :
     Prog r c W η v s (ms ++ (checks r v k).map (evtTime r k, ·)) (w₁ ++ (checks r v k).filterMap (gives r (s + 1) 1 (evtTime r k))) (w₂ ++ (checks r v k).filterMap (gives r (s + 1) 2 (evtTime r k))) (cutAt r v (k + 1)) ∧
       ∀ j e, (eventLog r v k)[j]? = some e → Prog r c W η v s (ms ++ ((List.range j).flatMap (atCall r v k)).map (evtTime r k, ·)) (w₁ ++ ((List.range j).flatMap (atCall r v k)).filterMap (gives r (s + 1) 1 (evtTime r k))) (w₂ ++ ((List.range j).flatMap (atCall r v k)).filterMap (gives r (s + 1) 2 (evtTime r k))) { before r v k j with ac := e.acPre } := by
@@ -219,7 +219,7 @@ theorem done_quiet (v : V) (s d : Nat) {k k' : Nat} (hk : k ≤ k') (h : ∀ l, 
       simp [hs]
 
 /-- **Until the count of slot `s`** the node has the locks of the level, if it had them when slot `s + 1` began. -/
-theorem Prog.cuts (hc : Clean r) {c W η : Time} {v : V} {s : Nat} (P : Prog r c W η v s [] [] [] (cutAt r v (cut r (4 * (s + 1))))) {k : Nat} (h1 : cut r (4 * (s + 1)) ≤ k) (h2 : k ≤ cut r (4 * s + 6)) :
+theorem Prog.cuts (hc : Faithful r) {c W η : Time} {v : V} {s : Nat} (P : Prog r c W η v s [] [] [] (cutAt r v (cut r (4 * (s + 1))))) {k : Nat} (h1 : cut r (4 * (s + 1)) ≤ k) (h2 : k ≤ cut r (4 * s + 6)) :
     Prog r c W η v s (checked r v (s + 1) k) (done r v (s + 1) 1 k) (done r v (s + 1) 2 k) (cutAt r v k) := by
   have hv := hc.exec
   have node : ∀ {l m}, m ∈ checks r v l → ∃ ev, r.2.events[l]? = some ev ∧ ev.node = v ∧ ev.phase ≠ 0 := fun {l m} hm => by
@@ -263,7 +263,7 @@ theorem Prog.cuts (hc : Clean r) {c W η : Time} {v : V} {s : Nat} (P : Prog r c
     exact (P'.event hc hT).1
 
 /-- **At the count all writes of the slot are done.** -/
-theorem done_all (hc : Clean r) (v : V) (s d : Nat) : done r v (s + 1) d (cut r (4 * s + 6)) = quick r v (s + 1) d := by
+theorem done_all (hc : Faithful r) (v : V) (s d : Nat) : done r v (s + 1) d (cut r (4 * s + 6)) = quick r v (s + 1) d := by
   have hv := hc.exec
   refine (done_quiet v (s + 1) d (k' := r.2.events.length) List.countP_le_length fun l h1 h2 hs m hm => ?_).symm
   by_contra hf

@@ -1,20 +1,25 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.RunSimulates
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.Order
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Defs
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Regimes.Inclusion
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Core
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Chains
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Regimes.Sleepy
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Chain
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Provenance
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Confirmation
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.ConfirmationLocks
+import ConsensusLean.Lemmas.Tactic.Linarith
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Compare
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.FrameFrozen
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Transfer
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.ServedBase
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.FrameBase
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.Deadline
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Persist.Vote
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.PoolAt
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.DeclaredVoteTransfer
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.ViewFacts
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.FastExpiry
 public import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Handlers
 public import ConsensusLean.Milestones.Shape.Run
-import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Lemmas.Model.Constant
 
 public section
@@ -210,67 +215,6 @@ theorem now_bounds_cut (hv : rho.ExecutionValid) (v : V) {i : Nat}
     · exact (now_after_local_event S rho hn hv he hev).le
     · rw [state_of_other S rho hn v i e he hev]
       exact now_le_event S rho hn hv v he
-
-/-- Unit-time ticks bound a ready reader's clock lag, even before its tick at
-the current cut time. The extra unit of catch-up pays for this lag. -/
-theorem stored_now_ge_cutTime_sub_one (hv : rho.ExecutionValid) {v : V} {i : Nat}
-    (hi : i ≤ rho.events.length) {c : Time} (hc : 0 ≤ c)
-    (hr : rho.point.Ready (c + 1) v (rho.cutTime i)) :
-    rho.cutTime i - 1 ≤ (stateAt S rho hn v i).now := by
-  obtain ⟨hn0, hnT⟩ := now_bounds_cut S rho hn hv v hi
-  have hlag : rho.cutTime i - 1 ≤ (stateAt S rho hn v i).now := by
-    by_cases ht : 0 ≤ rho.cutTime i - 1
-    · have hth : rho.cutTime i - 1 ≤ rho.horizon := by
-        cases i with
-        | zero => simp [Model.Run.cutTime] at ht
-        | succ i =>
-          have hi' : i < rho.events.length := by omega
-          have he := List.getElem?_eq_getElem hi'
-          have := (hv.in_horizon _ (List.mem_of_getElem? he)).2
-          simp only [Model.Run.cutTime, he]
-          linarith
-      have hw : E.awake v (rho.cutTime i - 1) = true := hr.2 _
-        (max_le ht (by linarith)) (by linarith)
-      obtain ⟨j, hj⟩ := List.mem_iff_getElem?.mp
-        (hv.tick_total v (rho.cutTime i - 1) ht hth
-          (fun h => hr.1 (rho.faultyAt_mono
-            (sub_le_self _ (by decide : (0 : Int) ≤ 1)) h)) hw)
-      have hji : j < i := by
-        cases i with
-        | zero => simp [Model.Run.cutTime] at ht
-        | succ k =>
-          have hk : k < rho.events.length := by omega
-          have he := List.getElem?_eq_getElem hk
-          have htime : rho.cutTime (k + 1) = (rho.events[k]).time := by
-            simp [Model.Run.cutTime, he]
-          by_contra h
-          have hkj : k < j := by omega
-          have horder := keyLe_of_lt S rho hv he hj hkj
-          change (rho.events[k]).time < rho.cutTime (k + 1) - 1 ∨
-            (rho.events[k]).time = rho.cutTime (k + 1) - 1 ∧ _ at horder
-          rw [htime] at horder
-          rcases horder with horder | ⟨horder, _⟩ <;> linarith
-      have hclock := now_after_local_event S rho hn hv (v := v) hj rfl
-      have hm := now_mono S rho hn hv v (show j + 1 ≤ i by omega)
-      dsimp only at hm
-      rw [hclock] at hm
-      exact hm
-    · linarith
-  exact hlag
-
-/-- The extra unit of ready history pays for the stored clock's one-unit lag. -/
-theorem ready_at_stored_now (hv : rho.ExecutionValid) {v : V} {i : Nat}
-    (hi : i ≤ rho.events.length) {c : Time} (hc : 0 ≤ c)
-    (hr : rho.point.Ready (c + 1) v (rho.cutTime i)) :
-    rho.point.Ready c v (stateAt S rho hn v i).now := by
-  obtain ⟨hn0, hnT⟩ := now_bounds_cut S rho hn hv v hi
-  have hlag := stored_now_ge_cutTime_sub_one S rho hn hv hi hc hr
-  refine ⟨fun h => hr.1 (rho.faultyAt_mono hnT h),
-    fun τ hlo hhi => hr.2 τ ?_ (hhi.trans hnT)⟩
-  apply max_le
-  · exact (le_max_left _ _).trans hlo
-  · have := (le_max_right _ _).trans hlo
-    linarith
 
 end Clock
 

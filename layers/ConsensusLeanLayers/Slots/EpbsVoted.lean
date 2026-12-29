@@ -114,7 +114,7 @@ structure CastAt [Nonempty V] (r : (epbsSystem ep V).Run) (v : V) (s : Nat) (t :
   is : y.slot = s + 1
   time : evtTime r k = t
 
-theorem cast_at [Nonempty V] (hc : Clean r) (c W η : Time) (hW : 4 * r.1.ΔAC ≤ W) {v : V} {s : Nat} (hv : v ∈ (epbsToday r c W η).voters (s + 1)) : ∃ t A x y k, CastAt r v s t A x y k := by
+theorem cast_at [Nonempty V] (hc : Faithful r) (c W η : Time) (hW : 4 * r.1.ΔAC ≤ W) {v : V} {s : Nat} (hv : v ∈ (epbsToday r c W η).voters (s + 1)) : ∃ t A x y k, CastAt r v s t A x y k := by
   have hx := hc.exec
   have hΔ := r.1.ΔAC_pos
   obtain ⟨k, y, hcast, hs⟩ := voter_cast hc c W η hW hv

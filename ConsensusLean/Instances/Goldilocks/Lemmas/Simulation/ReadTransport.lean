@@ -45,51 +45,6 @@ theorem chainTo_compatible {sp : AC.ACParams} {acp₀ : AC.Payload sp.n}
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
   (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
 
-omit [DecidableEq V] in
-/-- A block with a parent whose root is its tagged digest is referenced by the engine hash of its
-header. -/
-theorem parentRef_root_of_rootOk {X : Blk (S.params (pubOf E) hn)}
-    (hroot : X.RootOk (digestOf S rho))
-    (hpar : ∃ P : Blk (S.params (pubOf E) hn), X.parent = some P.root) :
-    parentRef (S.params (pubOf E) hn).genesisRoot (some X.root) =
-      .digest (rho.hash (headerOf (S.params (pubOf E) hn) X)) := by
-  obtain ⟨P, hpar⟩ := hpar
-  have he : X.root = taggedRoot S.genesisRoot
-      (rho.hash (headerOf (S.params (pubOf E) hn) X)) := by
-    simp only [Block.RootOk, digestOf_eq] at hroot
-    simpa [headerOf_eq, hpar] using hroot.trans (dgOf_eq _ _ _ _ _ _ _)
-  simp only [parentRef_eq, he, rawRoot_taggedRoot, taggedRoot_ne, ite_false]
-
-/-- **The header chains of a reader's held blocks are valid outputs.** For a reachable store of the
-reader at cut `k` of a trace `T` whose held non-genesis blocks have their digests as roots and a
-parent (`hroot`), the chain of every held block is linked, has increasing positions and
-proposal-role provenance in the engine view `rho.ViewIdx v i`, given that this view contains the
-held non-genesis blocks (`hheld`). -/
-theorem reader_chains_valid {T : GoldilocksTrace (S.params (pubOf E) hn)}
-    {v : V} (k i : Nat)
-    (hr : (T.state (rho.ownKey v) k).fg.Reachable
-      (goldilocksNode (S.params (pubOf E) hn)).genesisPayload)
-    (hroot : ∀ X ∈ (T.state (rho.ownKey v) k).fg.tree,
-      X.root ≠ (S.params (pubOf E) hn).genesisRoot →
-      X.RootOk (digestOf S rho) ∧ ∃ P : Blk (S.params (pubOf E) hn), X.parent = some P.root)
-    (hheld : ∀ X ∈ (T.state (rho.ownKey v) k).fg.tree,
-      X.root ≠ (S.params (pubOf E) hn).genesisRoot →
-      blockObj (S.params (pubOf E) hn) X ∈ rho.ViewIdx v i) :
-    ∀ B ∈ (T.state (rho.ownKey v) k).fg.tree,
-      Chain.Linked rho.hash (chainTo (T.state (rho.ownKey v) k).fg.blocks (B.slot + 1) B) ∧
-      Chain.PosIncreasing (chainTo (T.state (rho.ownKey v) k).fg.blocks (B.slot + 1) B) ∧
-      Chain.Provenant (rho.ViewIdx v i) ProposalRole
-        (chainTo (T.state (rho.ownKey v) k).fg.blocks (B.slot + 1) B) := by
-  intro B hB
-  have hstruct := chainTo_append_valid hr rho.hash
-    (fun X hX hg => parentRef_root_of_rootOk S rho hn (hroot X hX hg).1 (hroot X hX hg).2) hB
-    (Nat.lt_succ_self _) [] trivial trivial
-  simp only [List.append_nil] at hstruct
-  refine ⟨hstruct.1, hstruct.2, ?_⟩
-  intro h hh
-  obtain ⟨X, hX, _, hg, rfl⟩ := mem_chainTo hr hB hh
-  exact ⟨X.proposer, .proposer X.slot, _, rfl, hheld X hX hg⟩
-
 end Consensus.Goldilocks.Simulation
 
 end

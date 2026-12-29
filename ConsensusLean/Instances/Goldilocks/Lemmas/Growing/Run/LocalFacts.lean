@@ -3,15 +3,16 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Growing.Quo
 public import ConsensusLean.ProtocolBlocks.Lemmas.Growing.Compose.Retention
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Cut.Run
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Trees
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Ancestry
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.RecordsCore
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.M1.FrameKey
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Geo
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Records
-import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Client
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.ProposalJustifiesSigned
-import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Client
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.FixedFaults
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Client
+import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.WalkFacts
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Client
+import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Regimes.Sleepy
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Tick
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.ProposalJustifiesSigned
 
 public section
 
@@ -31,49 +32,10 @@ theorem reachable_at {y k t} (ht : 0 ≤ t) (hle : ∀ q < k, tr.time q ≤ t)
   have h := Compose.fg_reachable (hrun.upTo ht) hy k
   rwa [Trace.upTo_state tr y hle] at h
 
-theorem jmax_at {y k t} (ht : 0 ≤ t) (hle : ∀ q < k, tr.time q ≤ t)
-    (hy : y ∈ H t) :
-    ∀ B ∈ (tr.state y k).fg.tree, ∀ X ∈ (tr.state y k).fg.tree,
-      X.root = ((tr.state y k).fg.σ B.root).J → (tr.state y k).fg.Anc (tr.state y k).fg.F X →
-        ((tr.state y k).fg.σ B.root).hj ≤ (tr.state y k).fg.hj :=
-  (ProtocolBlocks.jMax_iff _).1 (ProtocolBlocks.jMax_of_reachable (hrun.reachable_at ht hle hy))
-
-theorem coherent (hnc : Compose.NoCollRun dg tr) : Coherent (tr.HonestBlocksAt H) :=
-  Compose.Growing.honest_blocks_coherent_local hrun hnc
-
-theorem held_anc_at (hnc : Compose.NoCollRun dg tr) {y k t} {B C : A.Blk}
-    (ht : 0 ≤ t) (hle : ∀ q < k, tr.time q ≤ t) (hy : y ∈ H t)
-    (hBC : Anc (tr.HonestBlocksAt H) B C) (hC : C ∈ (tr.state y k).fg.tree) :
-    (tr.state y k).fg.Anc B C := by
-  have hs := Trace.upTo_state tr y hle
-  have hc : C ∈ (tr.upTo t).HonestBlocks (H t) := ⟨y, hy, k, by rwa [hs]⟩
-  have hanc := RunTrace.anc_upTo_of_right hrun hnc ht hc hBC
-  rw [← hs]
-  exact Healing.store_anc_of_honest_anc_from (hrun.upTo ht)
-    (hnc.upTo t) hy hanc (by rwa [hs])
-
 theorem tree_mono_at {y k i t} (ht : 0 ≤ t) (hle : ∀ q < i, tr.time q ≤ t)
     (hy : y ∈ H t) (hki : k ≤ i) : (tr.state y k).fg.tree ⊆ (tr.state y i).fg.tree := by
   have h := Compose.tree_mono (hrun.upTo ht) hy hki
   rwa [Trace.upTo_state tr y hle, Trace.upTo_state tr y fun q hq => hle q (by omega)] at h
-
-theorem attest_some {y k} {C : A.Blk} {a : FG.Att P.n}
-    (hc : tr.CallAt y k (.fg (.attest C (some a)))) (hy : y ∈ H (tr.time k)) :
-    (tr.state y k).fg.attest (tr.state y k).record y C = some (a, (tr.post k).record) ∧
-      (tr.post k).fg = (tr.state y k).fg ∧ (tr.post k).ac = (tr.state y k).ac :=
-  hrun.cutLaw y k _ hc hy
-
-theorem attest_none {y k} {C : A.Blk} (hc : tr.CallAt y k (.fg (.attest C none)))
-    (hy : y ∈ H (tr.time k)) :
-    (tr.state y k).fg.attest (tr.state y k).record y C = none ∧ tr.post k = tr.state y k :=
-  hrun.cutLaw y k _ hc hy
-
-theorem signAt_entry {y k} {att : FG.Att P.n} (hy : y ∈ H (tr.time k))
-    (hs : tr.SignAt y k att) :
-    ∃ E ∈ (tr.state y k).fg.tree, E.root = att.T ∧ ((tr.state y k).fg.σ E.root).h = att.h := by
-  have h := Healing.signAt_entry_from (hrun.upTo (hrun.time_nonneg k)) hy
-    ((RunTrace.upTo_signAt tr).mpr ⟨le_rfl, hs⟩)
-  rwa [RunTrace.upTo_state_of_le hrun.time_mono le_rfl] at h
 
 theorem client_record_origin {y i t} (ht : 0 ≤ t) (hle : ∀ q < i, tr.time q ≤ t)
     (hy : y ∈ H t) (h r : Nat) :
@@ -88,11 +50,6 @@ theorem client_record_origin {y i t} (ht : 0 ≤ t) (hle : ∀ q < i, tr.time q 
     exact ⟨k, hk, att, ((RunTrace.upTo_signAt tr).mp hsa).2, he⟩
   · obtain ⟨k, hk, att, hsa, he⟩ := h₂ hx
     exact ⟨k, hk, att, ((RunTrace.upTo_signAt tr).mp hsa).2, he⟩
-
-theorem hj_mono_at {y k i t} (ht : 0 ≤ t) (hle : ∀ q < i, tr.time q ≤ t)
-    (hy : y ∈ H t) (hki : k ≤ i) : (tr.state y k).fg.hj ≤ (tr.state y i).fg.hj := by
-  have h := Healing.hj_mono (hrun.upTo ht) hy hki
-  rwa [Trace.upTo_state tr y hle, Trace.upTo_state tr y fun q hq => hle q (by omega)] at h
 
 theorem signAt_wellFormed {y k} {att : FG.Att P.n} (hy : y ∈ H (tr.time k))
     (hs : tr.SignAt y k att) : att.WellFormed :=

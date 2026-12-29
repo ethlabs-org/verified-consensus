@@ -39,17 +39,6 @@ theorem honestStore_iff {b : Time} {hn : 0 < (pubOf r.1).n}
       ∃ y n t, n ≤ r.2.events.length ∧ 0 ≤ t ∧ t ≤ b ∧ (∀ k < n, evtTime r k ≤ t) ∧
         r.2.point.HonestAt y t ∧ st.tree ⊆ (Reads.atCut r y n).node.fg.tree := Iff.rfl
 
-/-- **The certificates on the chains that honest nodes hold in the run agree.** `hn` says that there
-is a validator; without one there is no trace. -/
-def HeldCertsAgree (r : (epbsSystem ep V).Run) : Prop :=
-  ∀ hn, CertsAgree (runTrace r.2 hn) (honestAt r.2) r.2.horizon
-
-theorem heldCertsAgree_iff : HeldCertsAgree r ↔
-    ∀ hn, CertsAgree (runTrace r.2 hn) (honestAt r.2) r.2.horizon := Iff.rfl
-
-theorem HealthyFor.certsAgree {g : Time} (h : HealthyFor r g) : HeldCertsAgree r :=
-  fun hn => (h.quorum hn).agree
-
 /-- The FG state of the trace before event `n` is the node's store at cut `n`. -/
 theorem trace_state (hn : 0 < (pubOf r.1).n) {y : V} {n : Nat}
     (hnl : n ≤ r.2.events.length) :
@@ -134,16 +123,6 @@ theorem honestStore_beforeCall (hv : (epbsSystem ep V).Valid r) {b : Time}
     (fgBeforeCall_tree_bounds y i p).2⟩
   · exact laws.cutTime_zero ▸ laws.cutTime_mono 0 (i + 1) (Nat.zero_le _) hi
   · exact laws.cutTime_mono (k + 1) (i + 1) (by omega) hi
-
-/-- **The certificates of two call stores agree**, for readers honest at their events. -/
-theorem HeldCertsAgree.beforeCall (h : HeldCertsAgree r) (hv : (epbsSystem ep V).Valid r)
-    {x y : V} {i j : Nat} (hi : i < r.2.events.length) (hx : r.2.point.HonestAt x (evtTime r i))
-    (hj : j < r.2.events.length) (hy : r.2.point.HonestAt y (evtTime r j)) (p q : Nat) :
-    (fgBeforeCall r x i p).CertsAgreeWith (fgBeforeCall r y j q) :=
-  have laws := (sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv
-  have hn : 0 < (pubOf r.1).n := Fintype.card_pos_iff.mpr ⟨x⟩
-  (honestStore_beforeCall hv (hn := hn) hi (laws.cutTime_le_horizon (i + 1) hi) hx p).agree (h hn)
-    (honestStore_beforeCall hv hj (laws.cutTime_le_horizon (j + 1) hj) hy q)
 
 end Consensus.EpbsGoldilocks
 

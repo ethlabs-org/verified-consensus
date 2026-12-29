@@ -1,8 +1,12 @@
 module
-public import ConsensusLean.Instances.Goldilocks.Proofs.Growing.Obligations.Main
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.Family
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.HealthyAssumptions
+public import ConsensusLean.Milestones.TimelyLeaders
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.SignGap
 import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.ContractDefs
 import ConsensusLean.ProtocolBlocks.Lemmas.Arithmetic.ProposerGap
+import ConsensusLeanLayers.Slots.Certified
+import ConsensusLeanLayers.Slots.CertifiedOccurs
 
 @[expose] public section
 
@@ -65,7 +69,7 @@ theorem no_assumptions_sixteen : ¬ ∃ A : ContractAssumptions setupSixteen, A.
 /-- The healthy guarantees hold with the seven leaders. -/
 theorem healthyCorrect_sixteen :
     HealthyCorrect (goldilocksLeaders setupSixteen) (healthyAdvert seven) :=
-  Growing.goldilocks_healthyCorrect setupSixteen (fun _ => rfl) seven
+  Consensus.Layers.Slots.goldilocksHealthyCorrect setupSixteen (fun _ => rfl) seven
 
 /-- The final latency at the gap `X` is `4(X + 30) + 1` delays. -/
 theorem latency_sixteen (X : (healthyAdvert seven).Idx) :
@@ -75,13 +79,23 @@ theorem latency_sixteen (X : (healthyAdvert seven).Idx) :
 theorem regimes_occur_sixteen :
     Occurs (goldilocksLeaders setupSixteen) (healthyAdvert seven)
       (regimes (healthyAdvert seven)) (Fin 5) :=
-  Growing.healthy_regimes_occur setupSixteen (fun _ => rfl) seven (Fin 5)
+  Consensus.Layers.Slots.goldilocksHealthyOccur setupSixteen (fun _ => rfl) seven (Fin 5)
     (((Obligations.meetsObligations_optimalFaultTolerance setupSixteen seven).room_iff _).mpr
       (by decide))
 
 /-- Windows of 40 slots, with leaders anywhere. -/
 noncomputable def windows : HealthyAssumptions setupSixteen :=
   timing.everySlot 40 (by decide) (by decide) (by decide) (by intro _ h; cases h)
+
+/-- From GST `gst` on, the run is led in time for the healthy assumptions `A`: some start in every
+`X` slots has honest, ready leaders that come in time, within `A.span` slots. The pattern of `A`
+plays no part. -/
+abbrev RunLedInTime {S : Setup} (A : HealthyAssumptions S) {F : Model.ProtocolFamily schema}
+    (L : Model.Leaders F) {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (rho : Model.Run F E)
+    (X : (healthyAdvert A).Idx) (gst : Time) : Prop :=
+  LedInTime rho.point rho.key (fun s => rho.sel (L.role (Model.pubOf E) s))
+    (L.grid (Model.pubOf E)) A.finalSlots S.δt A.span X.1 1
+    (delays rho (healthyAdvert A).params.catchUp) (readyFrom (healthyAdvert A) rho gst) rho.horizon
 
 /-- The final ledger is live, `4(X + 40) + 1` delays after a submission and one more for it to
 arrive, on every healthy run in which every `X` slots have a start from which the honest leaders of
@@ -90,22 +104,23 @@ theorem finalLive_sixteen {V : Type} [Fintype V] [DecidableEq V] {E : Env V}
     (rho : Model.Run (goldilocksFamily setupSixteen) E) (hs : rho.StructuralValid)
     (g : schema.Id) (hg : schema.output .final = some g) (X : (healthyAdvert windows).Idx)
     (gst : Time) (healthy : Healthy (healthyAdvert windows) rho gst)
-    (led : Growing.RunLedInTime windows (goldilocksLeaders setupSixteen) rho X gst) :
+    (led : RunLedInTime windows (goldilocksLeaders setupSixteen) rho X gst) :
     (reads rho).TxLive (delays rho 12) g (healFrom (healthyAdvert windows) rho .final X gst)
-      (delays rho (4 * ((X.1 : Nat) + 40) + 1)) ∨ rho.Forgery ∨ rho.HashCollision :=
-  Growing.goldilocks_finalLive_of_ledInTime setupSixteen (fun _ => rfl) windows rho hs g hg X gst
-    healthy led
+      (delays rho (4 * ((X.1 : Nat) + 40) + 1)) ∨ rho.Forgery ∨ rho.HashCollision := by
+  obtain rfl : Out.finalized = g := Option.some.inj hg
+  exact Consensus.Layers.Slots.goldilocksFinalTimely setupSixteen (fun _ => rfl) windows rho hs X
+    gst healthy led
 
 /-- Such runs exist among five validators, for every `X`, so the guarantee is not empty. -/
 theorem ledInTime_occurs (X : (healthyAdvert windows).Idx) (gst : Time) (h0 : 0 ≤ gst) :
     ∃ (E : Env (Fin 5)) (rho : Model.Run (goldilocksFamily setupSixteen) E),
       rho.StructuralValid ∧ ¬ rho.Forgery ∧ ¬ rho.HashCollision ∧
       Healthy (healthyAdvert windows) rho gst ∧
-      Growing.RunLedInTime windows (goldilocksLeaders setupSixteen) rho X gst ∧
+      RunLedInTime windows (goldilocksLeaders setupSixteen) rho X gst ∧
       rho.point.TxLiveActive (delays rho 12) (healFrom (healthyAdvert windows) rho .final X gst)
         (delays rho (4 * ((X.1 : Nat) + 40) + 1)) := by
   obtain ⟨E, rho, ⟨-, hs, hf, hc⟩, -, ⟨-, hh, led⟩, active, -⟩ :=
-    (Growing.healthy_regimes_occur setupSixteen (fun _ => rfl) windows (Fin 5)
+    (Consensus.Layers.Slots.goldilocksHealthyOccur setupSixteen (fun _ => rfl) windows (Fin 5)
       (((Obligations.meetsObligations_optimalFaultTolerance setupSixteen windows).room_iff _).mpr
         (by decide))).healthy .final X 2 gst (by decide) h0
   exact ⟨E, rho, hs, hf, hc, hh, PatternRecurrence.ledInTime led (by

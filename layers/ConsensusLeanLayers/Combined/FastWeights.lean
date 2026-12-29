@@ -27,7 +27,7 @@ noncomputable def goldilocks (k c : Nat) (w : Nat → V → Nat) (committee : Na
 def Claims (k c : Nat) : Prop := ∀ (w : Nat → V → Nat) (committee : Nat → Set V) (r : Run V B),
   let P := goldilocks V B k c w committee
   r.Follows P → (r.outcome P).Guarantees k k (recovers := False)
-    (outages := ∀ s, 2 * P.size s (r.others s) < P.size s (committee s))
+    (outages := Chain.FewOthers P.size committee r.others)
 
 end Consensus.Layers.FastWeights
 end

@@ -202,47 +202,6 @@ def OptimisticFullRead (r : (epbsSystem ep V).Run) (b : Beacon (Fintype.card V))
       AC.joined (Family.params L) L.node.ac d) →
     ∃ u, t + 4*Δ ≤ u ∧ u < t + 6*Δ ∧ HonestRead r v u ∧ OnChain ep r .confirmed v u b .full
 
-/-- G4(b) for one run. Headers binding either parent status get stock beacon optimism.
-The next batch need not contain a successor proposal; timeout HEADs can extend the status. -/
-def ProposalReads (r : (epbsSystem ep V).Run) : Prop := ∀ i b, Proposed ep r i b →
-  let Δ := r.1.ΔAC
-  let t : Time := 4 * Δ * b.slot
-  let beacon : Node := ⟨b.root,.pending⟩
-  ReadyRead ep r (r.2.key b.proposer) t →
-  (∀ z, t + 6*Δ ≤ z → FGDrained ep r b.slot z →
-    r.2.point.HonestAt (r.2.key b.proposer) (t+Δ) →
-    ∀ v, ReadyRead ep r v z → ∃ status, OnChain ep r .confirmed v z b status) ∧
-  ((epbsSystem ep V).Sleepy (epbsProgress ep V).toExternal (epbsContract ep) r →
-    r.2.point.HonestAt (r.2.key b.proposer) (t+Δ) →
-    ∀ v, ReadyRead ep r v (t + 6*Δ) →
-    (∃ status, OnChain ep r .confirmed v (t + 6*Δ) b status)) ∧
-  (HealthyBatch ep r b.slot 4 beacon → RecoveredDrained ep r b.slot (t+2*Δ) →
-    r.2.point.HonestAt (r.2.key b.proposer) (t+Δ) →
-    ∀ v, ReadyRead ep r v (t + 2*Δ) →
-    (∀ d, t ≤ d → d ≤ t + 2*Δ → r.1.awake v d = true ∧
-      let L := localAt ep r v d
-      AC.joined (Family.params L) L.node.ac d) →
-    ∃ u, t ≤ u ∧ u < t + 2*Δ ∧ HonestRead r v u ∧
-      (∃ status, OnChain ep r .confirmed v u b status)) ∧
-  (PromptEnvelope ep r b → OptimisticFullRead ep r b) ∧
-  (PromptEnvelope ep r b → HealthyBatch ep r (b.slot+1) 3 ⟨b.root,.full⟩ false →
-    FGDrained ep r (b.slot+1) (t+10*Δ) → r.2.point.HonestAt (r.2.key b.proposer) (t+Δ) →
-    ∀ v, ReadyRead ep r v (t + 10*Δ) → OnChain ep r .confirmed v (t + 10*Δ) b .full)
-
-/-- On every valid excuse-free run the proposer must be ready at slot start `t` and honest at
-`t + Δ`. The beacon appears at every ready read from `t + 6Δ` covered by `FGDrained` (Healthy,
-`fgSlots ≤ timeout`, GST by one delay before the slot and an FG reset at least `2k + 5` slots
-earlier), or at `t + 6Δ` under Sleepy. Neither regular beacon row needs a prompt batch.
-
-Both FULL rows require an honest holder of the binding envelope by `t + Δ` and prompt next-slot
-HEADs extending FULL. The regular FULL read at `t + 10Δ` needs the drain for that next slot and
-fewer than a third faulty C1 seats. Optimistic reads (beacon in the proposal slot, FULL in the
-next) require a recovered drain, fewer than a quarter faulty C1 seats and prompt extending HEADs
-in every ready reader's resolved support strictly before the slot's two-delay cutoff. The reader
-must be ready at the cutoff and awake and AC-joined throughout the window. -/
-def HonestProposalIncludedConfirmed : Prop := ∀ r,
-  (epbsSystem ep V).Valid r → ¬ (epbsSystem ep V).Excuse r → ProposalReads ep r
-
 /-- Only the block call can contain a payment field. -/
 def eraseCall (sp : Goldilocks.AC.ACParams) : (epbsAC sp).Call → (epbsAC sp).Call
   | .block B => .block (eraseBlock B)

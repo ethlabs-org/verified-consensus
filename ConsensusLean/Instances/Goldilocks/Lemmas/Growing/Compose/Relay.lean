@@ -5,7 +5,10 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Healing.A
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.CatchProjection
 import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Handlers
 import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Projection.Run
-import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Settle
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.Setting
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Window
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Heights
+import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
 
@@ -23,12 +26,6 @@ theorem finalized_mono_on_prefix (h : LocalRun proposer dg H sg tr ini) {d : Tim
   have ha := Healing.run_F_mono (h.upTo hd) hy hij
   rw [Trace.upTo_state tr y (fun k hk => hj k (hk.trans_le hij)), Trace.upTo_state tr y hj] at ha
   exact ha.mono (RunTrace.honestBlocks_upTo_subset h.time_mono hd)
-
-/-- An honest reader's finalized block only advances along its chain. -/
-theorem finalized_mono (h : LocalRun proposer dg H sg tr ini)
-    {y : Fin P.n} {i j : Nat} (hy : y ∈ H (tr.time j)) (hij : i ≤ j) :
-    Anc (tr.HonestBlocksAt H) (tr.state y i).fg.F (tr.state y j).fg.F :=
-  h.finalized_mono_on_prefix (h.time_nonneg j) hy hij (fun _ hk => h.time_mono hk.le)
 
 /-- An honest AC block call follows its FG acceptance at the same time. -/
 theorem acBlock_prev (h : LocalRun proposer dg H sg tr ini) {y : Fin P.n} {i : Nat}
@@ -64,32 +61,6 @@ theorem acRelayAt (hrun : LocalRun proposer dg H sg tr ini)
     (fun hy hc => hrun.accept_next hy hc)
     (fun hy hc => by rw [(hrun.cutLaw _ _ _ (Compose.projAC_callAt.mp hc) hy).1]; rfl)
     hx hacc hy hc hanc relay
-
-/-- Read a pre-GST FG catch-up witness from an honest observation at or after the snapshot. -/
-theorem fgCatchAt (hrun : LocalRun proposer dg H sg tr ini) {g κ : Time}
-    (hcatch : Healing.Growing.CatchRun tr H g κ)
-    {x y : Fin P.n} {i j : Nat} {B : A.Blk}
-    (hx : x ∈ H (tr.time i)) (ha : tr.AcceptAt x i B) (hi : tr.time i < AC.gbar g)
-    (hy : y ∈ H (tr.time j)) (hj : AC.gbar g + κ ≤ tr.time j)
-    (hanc : Anc (tr.HonestBlocksAt H) (tr.state y j).fg.F B) :
-    ∃ k < j, tr.AcceptAt y k B ∧ tr.time k < AC.gbar g + κ :=
-  fgCatchAt_of_trace hrun.antitone (fun hy hq => hrun.finalized_mono hy hq)
-    hcatch hx ha hi hy hj hanc
-
-/-- Project a pre-GST catch-up to AC without changing the snapshot or its strict bound. -/
-theorem acCatchAt (hrun : LocalRun proposer dg H sg tr ini) {g κ : Time}
-    (hcatch : Healing.Growing.CatchRun tr H g κ)
-    {x y : Fin P.n} {i j : Nat} {B : A.Blk} {ℓ : ACLabel A}
-    (hx : x ∈ H (tr.time i)) (ha : tr.projAC.AcceptAt x i B) (hi : tr.time i < AC.gbar g)
-    (hy : y ∈ H (tr.time j)) (hc : tr.projAC.CallAt y j ℓ) (hj : AC.gbar g + κ ≤ tr.time j)
-    (hanc : Anc (tr.HonestBlocksAt H) ℓ.frame.F B) :
-    ∃ k ≤ j, tr.projAC.AcceptAt y k B ∧ tr.time k < AC.gbar g + κ :=
-  acCatchAt_of_trace hrun.antitone hrun.time_mono
-    (fun hy hq => hrun.finalized_mono hy hq)
-    (fun hy hc hb => hrun.acBlock_prev hy hc hb)
-    (fun hy hc => hrun.accept_next hy hc)
-    (fun hy hc => by rw [(hrun.cutLaw _ _ _ (Compose.projAC_callAt.mp hc) hy).1]; rfl)
-    hcatch hx ha hi hy hc hj hanc
 
 end Consensus.Goldilocks.Growing.LocalRun
 

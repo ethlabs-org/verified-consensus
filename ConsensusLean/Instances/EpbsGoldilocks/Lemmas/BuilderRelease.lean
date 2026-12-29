@@ -107,16 +107,6 @@ theorem Headers.ingest {L : Local ep p} (h : Headers L) (o : Object p.n)
 theorem Headers.release {L : Local ep p} (h : Headers L) : Headers (Family.release L) :=
   headers_inv.release h
 
-theorem Headers.retry (k : Nat) {L : Local ep p} (h : Headers L) :
-    Headers (Family.retry k L) := headers_inv.retry k h
-
-theorem Headers.process {L : Local ep p} (h : Headers L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : Headers (Family.process L o ds) :=
-  headers_inv.process h fun _ _ => trivial
-
-theorem Headers.recordOwn {L : Local ep p} (h : Headers L) (o : Object p.n)
-    (ds : List (Item p.n × Nat)) : Headers (Family.recordOwn L o ds) := headers_inv.recordAny h
-
 theorem Headers.act {L : Local ep p} (h : Headers L) (d : Duty) :
     Headers (Family.act L d).1 :=
   headers_inv.act_state (fun _ h => h) h d fun _ _ => ⟨h, fun _ _ _ _ => trivial⟩

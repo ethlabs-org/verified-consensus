@@ -1,14 +1,18 @@
 module
 public import ConsensusLeanLayers.Slots.TodayRunShownEarly
 public import ConsensusLeanLayers.Slots.TodayRunSleepyProof
+import ConsensusLeanLayers.Check.Backed
 import ConsensusLeanLayers.Check.NodesPaper
 import ConsensusLeanLayers.Slots.MapProof
 import ConsensusLeanLayers.Slots.TodayBlocks
 import ConsensusLeanLayers.Slots.TodayProof
 import ConsensusLeanLayers.Slots.TodayRunAssumed
+import ConsensusLeanLayers.Slots.TodayRunBacked
+import ConsensusLeanLayers.Slots.TodayRunBlocks
+import ConsensusLeanLayers.Slots.TodayRunEngine
 import ConsensusLeanLayers.Slots.TodayRunFew
 import ConsensusLeanLayers.Slots.TodayRunGood
-import ConsensusLeanLayers.Slots.TodayRunRecoveryProof
+import ConsensusLeanLayers.Slots.TodayRunHealthySlots
 import ConsensusLeanLayers.Slots.TodayRunVote
 import ConsensusLeanLayers.Slots.TodayVoting
 import ConsensusLean.Lemmas.Problem.SleepyIn
@@ -30,59 +34,66 @@ variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} {S : Setup}
   {rho : Run (compiled (goldilocks S)) E} {hn : 1 ≤ Fintype.card V}
 
 /-- **A sleepy run gives its outputs from its start.** -/
-theorem sleepy_early (hc : Clean S rho true)
+theorem sleepy_early (hc : Faithful S rho true) (hF : NoneAlone S rho hn)
     (h : Sleepy (goldilocksSleepyAdvert S) rho) :
     ∃ _ : Ordered S rho hn, let c := delays rho (goldilocksSleepyAdvert S).params.catchUp
       Early S rho hn c (5 * E.ΔAC) 0 S.k 0 0 0 := by
   have hΔ := E.ΔAC_pos
-  obtain ⟨hs, hp, hK⟩ := h
-  have : Nonempty V := Fintype.card_pos_iff.1 hn
-  replace hp := EnvPoint.sleepyIn_univ_iff.1 hp
-  obtain ⟨o, hV, hf, -, ha⟩ := engineRunsWith (S := S) (rho := rho) (hn := hn) (on := true)
-    (delays rho (goldilocksSleepyAdvert S).params.catchUp) (5 * E.ΔAC) 0 hc (by linarith)
-    (.inl le_rfl)
+  obtain ⟨hs, -, hK⟩ := h
+  have o := ordered (hn := hn) hc
+  have hW : 4 * E.ΔAC ≤ 5 * E.ΔAC := by linarith
   obtain ⟨h1, h2, h3⟩ := owed (c := delays rho (goldilocksSleepyAdvert S).params.catchUp)
     (W := 5 * E.ΔAC) (η := 0) hc (by linarith) (by linarith [catch_up (rho := rho)])
   rw [watched_eq] at hK
-  refine ⟨o, early_start hc hV hf (ha rfl) (more_honest (few_faulty
-    (c := delays rho (goldilocksSleepyAdvert S).params.catchUp)
-      (W := delays rho (goldilocksSleepyAdvert S).params.ahead)
-      (Int.mul_nonneg (Int.natCast_nonneg _) hΔ.le) Finset.subset_union_left
-      Finset.subset_union_right (lt_of_le_of_lt (mul_le_mul_of_nonneg_left ?_ (by norm_num))
-        (hp rho.horizon hc.valid.horizon_nonneg le_rfl))))
-    (few_reached hc (by linarith) (.inl le_rfl) hK (someone (hn := hn) hc _ _ _)) fun s hz => ?_⟩
-  · exact_mod_cast Finset.card_union_le _ _
+  have few := fun s => few_reached (hn := hn) hc hW (.inl le_rfl) hK (someone (hn := hn) hc _ _ _) s
+    (time_nonneg _)
+  refine ⟨o, early_start hc (textValid hc) (engineFollows hc hW (.inl le_rfl)) (assumed hc hW)
+    (nodesBacked hc hF hW) few fun s hz => ?_⟩
   · exact (goodReadWith _ _ _ hc s hz).2.2 (World.sleepyGood
       (w := today S rho _ (5 * E.ΔAC) 0) (1 / 2) le_rfl le_rfl
         (by change 0 ≤ 5 * E.ΔAC; linarith) h1 h2 h3 hs hK s hz
           (Finset.card_pos.1 (someone (hn := hn) hc _ _ _ s)))
 
-/-- **Users who are ready read a safe ledger in a sleepy run.** -/
-theorem engineSleepySafe_early : EngineSleepySafe S rho true := by
-  intro hc h
-  have safe : ∀ _ : V, (Consensus.reads rho).ReadySafe
+/-- **Users who are ready read blocks on one chain in a sleepy run**, and never go back. -/
+theorem sleepyBlocks_early (hc : Faithful S rho true) (hF : ∀ hn, NoneAlone S rho hn)
+    (h : Sleepy (goldilocksSleepyAdvert S) rho) : (chainTrace rho).ReadySafe
+      (delays rho (goldilocksSleepyAdvert S).params.catchUp) .confirmed 0 := by
+  have safe : ∀ _ : V, (chainTrace rho).ReadySafe
       (delays rho (goldilocksSleepyAdvert S).params.catchUp) .confirmed 0 := fun v => by
     have hn : 1 ≤ Fintype.card V := Fintype.card_pos_iff.2 ⟨v⟩
-    obtain ⟨o, H⟩ := sleepy_early (hn := hn) hc h
-    exact H.steady.readySafe catch_up (.inl rfl)
+    obtain ⟨o, H⟩ := sleepy_early (hn := hn) hc (hF hn) h
+    exact H.steady.blocksSafe catch_up (.inl rfl)
   exact ⟨fun u => (safe u).1 u, fun v => (safe v).2 v⟩
 
 /-- **Transactions get in in a sleepy run.** -/
-theorem engineSleepyLive_early : EngineSleepyLive S rho true := by
-  intro cap X hcap hc h hled x t t' hx ht hz v hv
+theorem sleepyLive_early {cap : Capability} {X : ℕ+} (hcap : cap ≠ .final)
+    (hc : Faithful S rho true) (hF : ∀ hn, NoneAlone S rho hn)
+    (h : Sleepy (goldilocksSleepyAdvert S) rho)
+    (hled : LedOn (shapeLeaders S) (goldilocksSleepyAdvert S) rho cap X 0 rho.horizon) :
+    (reads rho).TxLive (delays rho (goldilocksSleepyAdvert S).params.catchUp) .confirmed 0
+      (delays rho ((goldilocksSleepyAdvert S).params.latency cap X)) := by
+  intro x t t' hx ht hz v hv
+  have latency : (goldilocksSleepyAdvert S).params.latency cap X = 4 * (X : Nat) + 6 := by
+    cases cap with
+    | final => exact absurd rfl hcap
+    | _ => rfl
+  rw [latency] at ht
   have hn : 1 ≤ Fintype.card V := Fintype.card_pos_iff.2 ⟨v⟩
-  obtain ⟨o, H⟩ := sleepy_early (hn := hn) hc h
+  obtain ⟨o, H⟩ := sleepy_early (hn := hn) hc (hF hn) h
   exact H.served.txLive (brings hc H.valid h.1 (time_nonneg _)
     hled (time_nonneg _) le_rfl)
       catch_up (by unfold time; simp) x t t' hx ht hz v hv
 
 /-- **What a ready user read before an outage stays.** -/
-theorem enginePersists_early : EnginePersists S rho true := by
-  intro T b₀ b₁ hc h v hv t ht hz w hw
+theorem persists_early {T b₀ b₁ : Time} (hc : Faithful S rho true)
+    (hF : ∀ hn, NoneAlone S rho hn) (h : Outage (goldilocksSleepyAdvert S) rho T b₀ b₁) :
+    (reads rho).ProtectedReadyFrom (delays rho (goldilocksSleepyAdvert S).params.catchUp) .confirmed
+      .confirmed T (b₁ + delays rho (goldilocksSleepyAdvert S).params.recovery) := by
+  intro v hv t ht hz w hw
   have hn : 1 ≤ Fintype.card V := Fintype.card_pos_iff.2 ⟨v⟩
   have hΔ := E.ΔAC_pos
   have hk := S.two_le_k
-  obtain ⟨⟨h0, hT, h01, hb⟩, hnet, hp, hK⟩ := h
+  obtain ⟨⟨h0, hT, h01, hb⟩, hnet, -, hK⟩ := h
   change T + ((4 * S.k + 6 : Nat) : Time) * E.ΔAC ≤ b₀ at hT
   change b₁ + ((9 : Nat) : Time) * E.ΔAC ≤ t at ht
   change t ≤ rho.horizon at hz
@@ -105,8 +116,12 @@ theorem enginePersists_early : EnginePersists S rho true := by
   have hη2 : 22 * E.ΔAC ≤ η := by
     rw [hη]
     exact Int.mul_le_mul_of_nonneg_right (by exact_mod_cast (by omega : 22 ≤ 8 * S.k + 6)) hΔ.le
-  obtain ⟨o, hV, hf, -, ha⟩ := engineRunsWith (S := S) (rho := rho) (hn := hn) (on := true)
-    c (5 * E.ΔAC) η hc (by linarith) (.inr (by linarith))
+  have o := ordered (hn := hn) hc
+  have hV := textValid (hn := hn) hc
+  have hW : 4 * E.ΔAC ≤ 5 * E.ΔAC := by linarith
+  have hη' : η ≤ 0 ∨ 2 * E.ΔAC ≤ η := .inr (by linarith)
+  have hf := engineFollows (hn := hn) (c := c) hc hW hη'
+  have ha := assumed (hn := hn) (c := c) (η := η) hc hW
   refine read_mono (hn := hn) hc hIT hIt hhT hht ?_
   rcases lt_or_ge T (time E 4) with h4 | h4
   · rw [show (⟨(outputAt S rho hn v ((Consensus.reads rho).endCut T)).root⟩ : Name S rho hn) = ⊥
@@ -166,34 +181,23 @@ theorem enginePersists_early : EnginePersists S rho true := by
       stayed := fun s h8 h9 x hx i h10 h11 h12 => .inl
         (((goodReadWith c (5 * E.ΔAC) η hc i (reach _ (by omega))).1 6 le_rfl
           (reach _ (by omega))).ge (O.stayed s h8 h9 (reach _ (by omega)) x hx i h10 h11 h12)) }
-  have hq : 3 * (run S rho hn c (5 * E.ΔAC) η true).honestᶜ.ncard < 2 * Nat.card V :=
-    more_honest (by
-      have : Nonempty V := Fintype.card_pos_iff.1 hn
-      have := EnvPoint.sleepyIn_univ_iff_eta.1 hp rho.horizon hc.valid.horizon_nonneg le_rfl
-      unfold EnvPoint.EtaReadyAbove at this
-      rw [ite_eq_right (not_le.2 hη0)] at this
-      exact few_faulty (Int.mul_nonneg (Int.natCast_nonneg _) hΔ.le)
-        (Finset.subset_union_left.trans Finset.subset_union_left) Finset.subset_union_right this)
-  have few := few_reached (hn := hn) (c := c) (W := 5 * E.ΔAC) (η := η) hc (by linarith)
+  have few := fun s => few_reached (hn := hn) (c := c) (W := 5 * E.ΔAC) (η := η) hc (by linarith)
     (.inr (by linarith)) (fun u u1 u2 => by
       have := committee 0 le_rfl hη0.le u u1 u2
       dsimp only at this
-      rwa [sub_zero, max_eq_right u1] at this) (someone (hn := hn) hc _ _ _)
+      rwa [sub_zero, max_eq_right u1] at this) (someone (hn := hn) hc _ _ _) s (time_nonneg _)
+  have hq := trim_backed (nodesBacked (c := c) (W := 5 * E.ΔAC) (η := η) hc (hF hn) hW)
   have k2 := (params (E := E) S hn).two_le_k
   have c2 := (params (E := E) S hn).two_le_c
-  have D := sure_start k2 c2 hV (trim_follows hf) (trim_assumed (ha rfl)) hq few
-  have runs := (Optimistic.quickNodesRun _ _ _ _ _ _ (trimmed S rho hn c (5 * E.ΔAC) η) _ k2 c2 hV
-    (trim_follows hf) (trim_assumed (ha rfl)) hq).1
-  exact (R₁.tip_early hc _).2 (D.after_outage runs O'
+  have D := sure_start k2 c2 hV (trim_follows hf) (trim_assumed ha) hq fun s _ => few s
+  have : Nonempty V := Fintype.card_pos_iff.1 hn
+  have runs := (Optimistic.quickNodesRun _ _ _ _ _ _ (trimmed S rho hn c (5 * E.ΔAC) η) _ _ _
+    k2 c2 hV
+    (trim_follows hf) (trim_assumed ha) hq).1
+  exact (R₁.tip_early hc _).2 (D.after_outage runs.toRuns hV O'
     (show T₀ / 4 + 1 + S.k ≤ m by omega) ((R₀.tip_early hc _).1 le_rfl).1
     (show e < (T₁ - 2) / 4 by omega) (fun i h8 h9 =>
       trim_good (good i (by omega) (.inr h8))) R₁.reader_early (R₁.leads_early hc hV))
 
 end Consensus.Layers.Slots.TodayRun
-
-set_option linter.style.whitespace false
-set_option linter.style.longLine false
-
-/-- info: 'Consensus.Layers.Slots.TodayRun.enginePersists_early' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Consensus.Layers.Slots.TodayRun.enginePersists_early
 end

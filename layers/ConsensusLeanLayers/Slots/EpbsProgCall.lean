@@ -30,7 +30,7 @@ theorem seated_atCut (hv : (epbsSystem ep V).Valid r) (c W η : Time) (v : V) (i
 theorem Seated.sub {c W η : Time} {m m' : Moment r} (h : Seated c W η m') (hs : m.ac.heads ⊆ m'.ac.heads) : Seated c W η m := fun y u hy => h y u (hs hy)
 
 /-- So are the votes that a voter uses. -/
-theorem view_seated (hc : Clean r) (c W η : Time) [Ordered r] (v : V) (s : Nat) (b : Chain.Ballot V (Spot r)) : heard ((run r c W η).view b v s).all ⊆ committee r c W η s := by
+theorem view_seated (hc : Faithful r) (c W η : Time) [Ordered r] (v : V) (s : Nat) (b : Chain.Ballot V (Spot r)) : heard ((run r c W η).view b v s).all ⊆ committee r c W η s := by
   have hv := hc.exec
   have look : ∀ d x X, (x, X) ∈ (run r c W η).seen v s d → x ∈ committee r c W η s := by
     intro d
@@ -74,7 +74,7 @@ theorem checks_eq (v : V) (k : Nat) : checks r v k = (List.range (eventLog r v k
 variable [Ordered r]
 
 /-- **A call** of slot `s + 1` before the count of slot `s` carries the node on. -/
-theorem Prog.call (hc : Clean r) {c W η : Time} {v : V} {s k j : Nat} {ms : List (Time × Moment r)} {w₁ w₂ : List (Write V (Spot r))} {e} {ℓ} (he : (eventLog r v k)[j]? = some e) (hl : e.cut = .ac ℓ) (hr : ℓ.call ≠ .restart)
+theorem Prog.call (hc : Faithful r) {c W η : Time} {v : V} {s k j : Nat} {ms : List (Time × Moment r)} {w₁ w₂ : List (Write V (Spot r))} {e} {ℓ} (he : (eventLog r v k)[j]? = some e) (hl : e.cut = .ac ℓ) (hr : ℓ.call ≠ .restart)
     (hs : (params r).slot (evtTime r k) = s + 1) (hlt : evtTime r k < time r (4 * s + 6)) (P : Prog r c W η v s ms w₁ w₂ { before r v k j with ac := e.acPre }) :
     Prog r c W η v s (ms ++ (atCall r v k j).map (evtTime r k, ·)) (w₁ ++ (atCall r v k j).filterMap (gives r (s + 1) 1 (evtTime r k))) (w₂ ++ (atCall r v k j).filterMap (gives r (s + 1) 2 (evtTime r k))) { before r v k j with ac := e.acPost } := by
   have hv := hc.exec

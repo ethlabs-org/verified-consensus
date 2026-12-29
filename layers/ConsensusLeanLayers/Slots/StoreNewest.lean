@@ -1,5 +1,7 @@
 module
 public import ConsensusLeanLayers.Finality.Level
+public import ConsensusLeanLayers.Finality.ByChain
+public import ConsensusLeanLayers.Framed.Backed
 public import ConsensusLeanLayers.Slots.Names
 import ConsensusLeanLayers.Check.TodayCallsNewest
 import ConsensusLeanLayers.Framed.Glue
@@ -15,15 +17,15 @@ public section
 
 /-! # The root of a store is the newest finalized block in it
 
-`Check/TodayCallsNewest` for the stores of an engine: as long as fewer than a third of the
-validators have offended, no chain of a store has finalized a block that is not at or below its
-root. -/
+`Check/TodayCallsNewest` for the stores of an engine, for any quorum rule: as long as finality does
+not rule itself out (`Record.Sole`), no chain of a store has finalized a block that is not at or
+below its root. -/
 
 namespace Consensus.Layers.Slots.Reading
 
 open Goldilocks Goldilocks.Store ProtocolBlocks Chain Finality
 
-variable {V : Type} [Finite V] {x : Reading V} [Ordered x]
+variable {V : Type} {x : Reading V} [Ordered x]
 
 /-- What the chains of the run say. Only what they say of finality is used here. -/
 private noncomputable def words (x : Reading V) [Ordered x] : TodayCalls.Text V (Name x) where
@@ -33,22 +35,27 @@ private noncomputable def words (x : Reading V) [Ordered x] : TodayCalls.Text V 
   slot _ := 0
   proposal b := ⟨b, parent b, ⟨∅, ∅, 0⟩⟩
 
-omit [Finite V] in
-private theorem words_valid (hx : x.Sound) : (words x).Valid where
-  rules := rules hx
+private theorem words_valid (hx : x.Sound) : (words x).Valid (x.record.byChain tested) where
+  rules := Reading.rules hx
   grows _ _ := grows hx
-  justifies _ _ _ := justifies hx
+  justifies _ _ _ := Reading.justifies hx
   ranks _ _ := Name.ext
   finite := finite_below hx
   genesis := ⟨leaving_genesis hx, rfl⟩
   proposes _ hb := ⟨rfl, parent_lt hx hb⟩
 
+/-- For the stock quorum rule finality does not rule itself out if fewer than a third offend. -/
+theorem Stock.sole [Finite V] (hq : x.Stock) (hx : x.Sound)
+    (few : 3 * {v | x.record.Offends v}.ncard < Nat.card V) :
+    x.record.Sole justified (x.record.byChain tested) := fun b b' h T T' hT hd =>
+  (hq.rules hx).sole few b b' h T T' hT ⟨hd.1, hq.enough hx _ _ hd.2.1, hd.2.2⟩
+
 /-- **The root of a store is at or above every block that a chain in it has finalized.** -/
-theorem newest (hx : x.Sound) (few : 3 * {v | x.record.Offends v}.ncard < Nat.card V)
+theorem newest (hx : x.Sound) (un : x.record.Sole justified (x.record.byChain tested))
     {st : Store x.P x.Payload} (hr : st.Reachable x.genesisPayload) (hsub : st.tree ⊆ x.held) :
     ∀ A ∈ st.tree, ∀ p, x.record.final ⟨A.root⟩ = some p → p.2 ≤ ⟨st.F.root⟩ := by
   have hw := words_valid hx
-  have un := Framed.undisputed hw.rules few
+  have un : (words x).record.Sole (words x).justified (x.record.byChain tested) := un
   induction hr with
   | refl =>
     intro A hA p hp

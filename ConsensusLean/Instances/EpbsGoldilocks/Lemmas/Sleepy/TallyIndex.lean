@@ -35,49 +35,6 @@ private theorem lockTrace_atCut (y : V) (j : Nat) :
     simp only [bare, Prod.mk.injEq] at h
     simp only [logLists, h]
 
-private theorem LockTrace.blocks_before {sp : Goldilocks.AC.ACParams}
-    {a b} {es : List (LogEntry sp)} (h : LockTrace sp a es b)
-    (step : ∀ e ∈ es, (∀ x ∈ e.acPre.blocks, eraseBlock x.1 = x.1) →
-      e.acPre.blocks ⊆ e.acPost.blocks ∧ ∀ x ∈ e.acPost.blocks, eraseBlock x.1 = x.1)
-    (ha : ∀ x ∈ a.2.2, eraseBlock x.1 = x.1) {e : LogEntry sp} (he : e ∈ es) :
-    a.2.2 ⊆ e.acPre.blocks ∧ ∀ x ∈ e.acPre.blocks, eraseBlock x.1 = x.1 := by
-  induction h with
-  | nil => cases he
-  | @cons a f es ls hf _ _ ih =>
-    have hb : a.2.2 = f.acPre.blocks := congrArg (fun z => z.2.2) hf
-    rw [hb] at ha ⊢
-    rcases List.mem_cons.mp he with rfl | he
-    · exact ⟨List.Subset.refl _, ha⟩
-    · obtain ⟨hkeep, hpost⟩ := step f (List.mem_cons_self ..) ha
-      obtain ⟨hsub, hpre⟩ := ih (fun g hg => step g (List.mem_cons_of_mem _ hg)) hpost he
-      exact ⟨fun _ hx => hsub (hkeep hx), hpre⟩
-
-/-- The event-start AC block receipts survive into each logged call with their original stamps. -/
-theorem blocks_before_entry (hv : (epbsSystem ep V).Valid r) {y : V} {j : Nat}
-    {e : LogEntry (Family.params (Reads.atCut r y j))} (he : e ∈ eventLog r y j) :
-    (Reads.atCut r y j).node.ac.blocks ⊆ (eraseState e.acPre).blocks := by
-  let tr := lockTrace_atCut (r := r) y j
-  obtain ⟨hsub, herased⟩ := tr.blocks_before (fun f hf hpre => by
-    cases hc : f.cut with
-    | fg g =>
-      have hb : f.acPost.blocks = f.acPre.blocks :=
-        congrArg (fun z => z.2.2) (tr.fg_eq hf hc)
-      rw [hb]
-      exact ⟨List.Subset.refl _, hpre⟩
-    | ac ℓ =>
-      obtain ⟨self, hr⟩ := eventLog_ac_step r hv hf hc
-      by_cases hnr : ℓ.call ≠ .restart
-      · obtain ⟨_, hkeep, hpost⟩ := AC.ob_step f.acPre ℓ.frame (evtTime r j) self ℓ.call hpre
-        rw [hr] at hkeep hpost
-        exact ⟨fun _ hx => hkeep _ hx, fun x hx => (hpost x hx).1⟩
-      · rw [not_ne_iff.mp hnr] at hr
-        have hb : f.acPost.blocks = (eraseState f.acPre).blocks :=
-          (congrArg (fun z => z.1.blocks) hr).symm
-        rw [hb, AC.eraseState_blocks hpre]
-        exact ⟨List.Subset.refl _, hpre⟩) (Family.blocks_erased hv y j) he
-  rw [AC.eraseState_blocks herased]
-  exact hsub
-
 /-- Tallies prepended by a log entry, in the AC state's reverse chronological order. -/
 def tallyDelta {sp : Goldilocks.AC.ACParams} (e : LogEntry sp) : List (Tally sp.n) :=
   e.acPost.tallies.take (e.acPost.tallies.length - e.acPre.tallies.length)
@@ -148,70 +105,10 @@ theorem mem_talliesAt_iff (hv : (epbsSystem ep V).Valid r) {y : V} {j : Nat}
   · rintro ⟨p, e, he, hq⟩
     exact List.mem_flatMap.mpr ⟨e, List.mem_of_getElem? he, List.mem_reverse.mpr hq⟩
 
-theorem tallyDelta_ac {y : V} {j p : Nat}
-    {e : LogEntry (Family.params (Reads.atCut r y j))} (he : (eventLog r y j)[p]? = some e)
-    {q : Tally (Fintype.card V)} (hq : q ∈ tallyDelta e) : ∃ ℓ, e.cut = .ac ℓ := by
-  cases hc : e.cut with
-  | ac ℓ => exact ⟨ℓ, rfl⟩
-  | fg f =>
-    have h : e.acPost.tallies = e.acPre.tallies :=
-      congrArg (fun z => z.2.1) ((lockTrace_atCut y j).fg_eq (List.mem_of_getElem? he) hc)
-    rw [tallyDelta_eq, h, Nat.sub_self, List.take_zero] at hq
-    cases hq
-
 /-- FG entries preserve the AC lock list. -/
 theorem eventLog_fg_locks {y : V} {j : Nat} {e : LogEntry (Family.params (Reads.atCut r y j))}
     (he : e ∈ eventLog r y j) {f} (hf : e.cut = .fg f) : e.acPost.locks = e.acPre.locks :=
   congrArg Prod.fst ((lockTrace_atCut y j).fg_eq he hf)
-
-/-- Fold an indexed lock invariant forward through an event's call log: it holds at the
-start of the event, before every entry, and at the end of the event. -/
-theorem eventLog_locks_forward {y : V} {j : Nat} {P : Nat → List Lock → Prop}
-    (h0 : P 0 (Reads.atCut r y j).node.ac.locks)
-    (step : ∀ p e, (eventLog r y j)[p]? = some e → P p e.acPre.locks →
-      P (p + 1) e.acPost.locks) :
-    P (eventLog r y j).length (Reads.atCut r y (j + 1)).node.ac.locks ∧
-      ∀ p e, (eventLog r y j)[p]? = some e → P p e.acPre.locks := by
-  obtain ⟨hend, hall⟩ := (lockTrace_atCut y j).forward (P := fun p x => P p x.1) 0 h0
-    fun p e he hp => by rw [Nat.zero_add] at hp ⊢; exact step p e he hp
-  exact ⟨by rw [Nat.zero_add] at hend; exact hend,
-    fun p e he => by have := hall p e he; rwa [Nat.zero_add] at this⟩
-
-/-- The lock invariant also holds after a prefix of an awake tick's duties. The prefix
-log can be empty, and its endpoint need not itself emit a log entry. -/
-theorem tickPre_locks_forward {y : V} {j : Nat} {t : Time} {pre post : List Duty}
-    (he : r.2.events[j]? = some (.tick y t)) (hw : r.1.awake y t = true)
-    (hd : (Model.protoOf (epbsFamily ep) r.1).duties t = pre ++ post)
-    {P : Nat → List Lock → Prop} (h0 : P 0 (Reads.atCut r y j).node.ac.locks)
-    (step : ∀ p e, (eventLog r y j)[p]? = some e → P p e.acPre.locks →
-      P (p + 1) e.acPost.locks) :
-    ∃ p, P p (Family.tickPre r y j t pre).1.st.node.ac.locks := by
-  let start : CallLog.EngineNode ep r.1 :=
-    ⟨(Model.protoOf (epbsFamily ep) r.1).clock (r.2.stateBefore j y).st t
-      (Model.mempool r.2.inbox y t), (r.2.stateBefore j y).seen⟩
-  let front := CallLog.runDutiesLog r.2 y start pre
-  have hprefix : ∃ tail, eventLog r y j = front.2 ++ tail := by
-    simp only [eventLog, he, ↓reduceIte, CallLog.tickLog, hw, hd]
-    change ∃ tail, (CallLog.runDutiesLog r.2 y start (pre ++ post)).2 ++ _ = front.2 ++ tail
-    dsimp only [front]
-    unfold CallLog.runDutiesLog CallLog.foldLog
-    rw [List.foldl_append]
-    generalize (pre.foldl _ _) = acc
-    have h := congrArg Prod.snd (CallLog.foldl_log_acc (fun b d =>
-      let u := CallLog.dutyStepLog r.2 y b.1 d
-      ((u.1.1, b.2 ++ u.1.2), u.2)) post acc.1 acc.2)
-    exact ⟨_, (congrArg (· ++ _) h).trans (List.append_assoc ..)⟩
-  have hchain : LockTrace _ _ _ _ := (LogChain.duties (r := r) y start pre).read fun _ _ h => by
-    simp only [bare, Prod.mk.injEq] at h
-    simp only [logLists, h]
-  have hend := (hchain.forward (P := fun p x => P p x.1) 0 h0
-    fun p e hp hpre => by
-      simp only [Nat.zero_add] at hpre ⊢
-      apply step p e _ hpre
-      obtain ⟨tail, htail⟩ := hprefix
-      rw [htail, List.getElem?_append_left (List.getElem?_eq_some_iff.mp hp).choose, hp]).1
-  rw [Nat.zero_add, CallLog.runDutiesLog_state, ← Family.tickPre_eq] at hend
-  exact ⟨_, hend⟩
 
 end Consensus.EpbsGoldilocks
 

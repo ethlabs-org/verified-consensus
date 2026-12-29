@@ -100,37 +100,6 @@ end Local
 
 /-! ### The stamp of a block entry is the time of its insertion -/
 
-section Insert
-
-variable {ep : EpbsParams} {p : Public}
-
-/-- From a reference list `S` of erased entries, at time `T`: `S` is kept, and every other entry is
-stamped `T` and of a root not in `S`. -/
-private def NewAt (S : List (Beacon p.n × Time)) (T : Time) (l : List (Beacon p.n × Time)) : Prop :=
-  (∀ f ∈ S, f ∈ l) ∧ ∀ e ∈ l, e ∈ S ∨ (e.2 = T ∧ ∀ f ∈ S, f.1.root ≠ e.1.root)
-
-variable {S : List (Beacon p.n × Time)}
-
-private theorem NewAt.erase (hS : ∀ f ∈ S, eraseBlock f.1 = f.1) {T : Time} {A : State p.n}
-    (h : NewAt S T A.blocks) : NewAt S T (eraseState A).blocks := by
-  refine ⟨fun f hf => List.mem_map.mpr ⟨f, h.1 f hf, Prod.ext (hS f hf) rfl⟩, fun e he => ?_⟩
-  obtain ⟨⟨B, u⟩, hB, rfl⟩ := List.mem_map.mp he
-  refine (h.2 _ hB).imp_left fun hB => ?_
-  change (eraseBlock B, u) ∈ S
-  rwa [show eraseBlock B = B from hS _ hB]
-
-private theorem NewAt.step (hS : ∀ f ∈ S, eraseBlock f.1 = f.1) {T : Time} {L U : Local ep p}
-    (s : BlocksStep L U) (hT : L.time = T) (h : NewAt S T L.node.ac.blocks) :
-    NewAt S T U.node.ac.blocks := by
-  rcases s with s | s | ⟨B, -, hB, s⟩ <;> rw [s]
-  · exact h
-  · exact h.erase hS
-  · have h := h.erase hS
-    exact ⟨fun f hf => List.mem_cons_of_mem _ (h.1 f hf), List.forall_mem_cons.mpr
-      ⟨.inr ⟨hT, fun f hf => hB f (h.1 f hf)⟩, h.2⟩⟩
-
-end Insert
-
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V]
 
 /-- **Every AC block entry of every node at every cut is of a slot at most its stamp's.** -/
@@ -151,50 +120,6 @@ theorem blockSlots_atCut (r : (epbsSystem ep V).Run) (v : V) (i : Nat) :
     (epbsAC (params (Reads.atCut r v 0))).genesisPayload, (0 : Time))] at he
   obtain rfl := List.mem_singleton.mp he
   exact Nat.zero_le _
-
-/-- **One event adds only entries stamped with its time, of new roots.** -/
-theorem blocks_event (r : (epbsSystem ep V).Run) (hv : (epbsSystem ep V).Valid r) (v : V)
-    (j : Nat) : ∀ e ∈ (Reads.atCut r v (j + 1)).node.ac.blocks,
-      e ∈ (Reads.atCut r v j).node.ac.blocks ∨
-        (e.2 = evtTime r j ∧ ∀ f ∈ (Reads.atCut r v j).node.ac.blocks, f.1.root ≠ e.1.root) := by
-  let S : List (Beacon (pubOf r.1).n × Time) := (Reads.atCut r v j).node.ac.blocks
-  have hS : ∀ f ∈ S, eraseBlock f.1 = f.1 := Family.blocks_erased hv v j
-  have h₀ : NewAt S (evtTime r j) S := ⟨fun _ h => h, fun e (h : e ∈ S) => Or.inl h⟩
-  have key : LogDutyInv (Reads.atCut r v j) (DutyAt (evtTime r j)) AnyObj fun L _ =>
-      NewAt S (evtTime r j) L.node.ac.blocks ∧ L.time = evtTime r j :=
-    { step := fun s h => ⟨h.1.step hS (blocksStep_local s) h.2, by cases s <;> exact h.2⟩
-      own := fun s _ h => ⟨h.1.step hS (blocksStep_own s) h.2, by cases s <;> exact h.2⟩
-      pending := fun _ _ _ => trivial
-      inbox := fun _ _ _ _ _ => trivial
-      drain := fun h => h
-      start := fun t hd h => ⟨h.1, hd t (.inr rfl)⟩ }
-  exact (key.next_cut_valid hv ((digestsOk_iff _ _).mpr fun _ _ _ => trivial)
-    (Q := fun L _ => NewAt S (evtTime r j) L.node.ac.blocks) (fun h => h.1) h₀
-    (fun _ => ⟨h₀, rfl⟩) (fun _ => ⟨h₀, rfl⟩) (fun _ _ _ _ _ => trivial) (h₀.erase hS)).2
-
-/-- **Every AC block entry of a node at cut `i` is genesis, or was inserted at an event `k < i`
-where the node accepted a block erasing to it, stamped with that event's time.** -/
-theorem block_entry_inserted (r : (epbsSystem ep V).Run) (hv : (epbsSystem ep V).Valid r)
-    (v : V) : ∀ i, ∀ e ∈ (Reads.atCut r v i).node.ac.blocks,
-      e ∈ (Reads.atCut r v 0).node.ac.blocks ∨
-        ∃ k < i, e.2 = evtTime r k ∧ ∃ D, eraseBlock D = e.1 ∧ AcceptAt r v k D := by
-  intro i
-  induction i with
-  | zero => exact fun e he => Or.inl he
-  | succ i ih =>
-    intro e he
-    rcases blocks_event r hv v i e he with h | ⟨ht, hroot⟩
-    · rcases ih e h with h0 | ⟨k, hk, h1⟩
-      · exact Or.inl h0
-      · exact Or.inr ⟨k, by omega, h1⟩
-    · right
-      obtain ⟨D, hD, hDe⟩ :=
-        (blockCorrespondence_iff.mp (blockCorrespondence_atCut r v (i + 1))).2.1 _ _ he
-      have hn : D ∉ (Reads.atCut r v i).node.fg.tree := by
-        intro hDi
-        obtain ⟨t', ht'⟩ := (blockCorrespondence_iff.mp (blockCorrespondence_atCut r v i)).1 D hDi
-        exact hroot _ ht' (by rw [← hDe])
-      exact ⟨i, Nat.lt_succ_self i, ht, D, hDe, (Family.new_block hv v hn hD).1⟩
 
 end Consensus.EpbsGoldilocks
 

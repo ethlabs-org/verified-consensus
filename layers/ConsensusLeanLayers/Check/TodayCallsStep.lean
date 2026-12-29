@@ -231,7 +231,7 @@ theorem open_eq (h : r.Follows) (v : V) (s : Nat) : (r.voting v s).open' s = r.p
   change {Q : Proposal V B | Q ∈ _ ∧ Q.block ∈ _} = {Q : Proposal V B | Q ∈ _ ∧ Q.block ∈ (forHead (lim r) r.paper.domain v s (4 * s + 5)).cross}
   rw [vote_limits h]; rfl
 
-theorem follows [Finite V] (hx : x.Valid) (h : r.Follows) : r.paper.Follows (Pp k c committee x r) where
+theorem follows [Finite V] {enough : B → Set V → Prop} (hx : x.Valid enough) (h : r.Follows) : r.paper.Follows (Pp k c committee x r) where
   tree := hx.rules.tree
   start := h.start
   genuine := fun v s d y X ⟨a, h1, h2⟩ => h.genuine v a s y X (late_at v _ s _ h2) h1 (from_calls ((at_fine v (4 * s + d)).votes s _ h2).2)
@@ -392,17 +392,17 @@ theorem down_count [Finite V] (h : r.Follows) (hk : 2 ≤ k) (hc : 2 ≤ c) (v :
   · exact Or.inr ⟨y.2, (calm_lk (still_count h hu)).1 ▸ hy, le_rfl, rfl⟩
 
 /-- **A lock that a node holds, in whatever way, lies below a lock of the chain**, of this time or
-before. -/
+up to 2 delays before. -/
 theorem holds_lock [Finite V] (h : r.Follows) (hk : 2 ≤ k) (hc : 2 ≤ c) {u : V} {t : Nat} {L : Lock B} (hL : L ∈ (goldilocks k c committee x).keeper.holds (r.state u t).locks (t / 4)) :
-    ∃ t' ≤ t, 2 ≤ t' ∧ ∃ X ∈ (Pp k c committee x r).holds r.paper u ((t' - 2) / 4), L.block ≤ X := by
+    ∃ t' ≤ t, t ≤ t' + 2 ∧ 2 ≤ t' ∧ ∃ X ∈ (Pp k c committee x r).holds r.paper u ((t' - 2) / 4), L.block ≤ X := by
   obtain ⟨i, hi, hl⟩ : ∃ i, (i, L) ∈ (lk r u t).locks ∧ t / 4 ≤ L.last := hL
   -- a lock of the node after the count of slot `s - 1` that binds a vote in slot `s + 1`
-  have found : ∀ s, 4 * s + 2 ≤ t → ∀ L', (i, L') ∈ (lk r u (4 * s + 2)).locks → s < L'.last → L.block ≤ L'.block →
-      ∃ t' ≤ t, 2 ≤ t' ∧ ∃ X ∈ (Pp k c committee x r).holds r.paper u ((t' - 2) / 4), L.block ≤ X := by
-    intro s h1 L' h2 h3 h4
+  have found : ∀ s, 4 * s + 2 ≤ t → t ≤ 4 * s + 7 → ∀ L', (i, L') ∈ (lk r u (4 * s + 2)).locks → s < L'.last → L.block ≤ L'.block →
+      ∃ t' ≤ t, t ≤ t' + 2 ∧ 2 ≤ t' ∧ ∃ X ∈ (Pp k c committee x r).holds r.paper u ((t' - 2) / 4), L.block ≤ X := by
+    intro s h0 h1 L' h2 h3 h4
     have K := kept h u s
-    refine ⟨4 * s + 2, h1, by omega, L'.block, ?_, h4⟩
-    rw [show (4 * s + 2 - 2) / 4 = s by omega]
+    refine ⟨min t (4 * s + 5), by omega, by omega, by omega, L'.block, ?_, h4⟩
+    rw [show (min t (4 * s + 5) - 2) / 4 = s by omega]
     refine ⟨L', ?_, rfl⟩
     change L' ∈ (Lk k c committee r).held u (did r u) s
     rw [← K.held]
@@ -413,11 +413,11 @@ theorem holds_lock [Finite V] (h : r.Follows) (hk : 2 ≤ k) (hc : 2 ≤ c) {u :
     · exact absurd hi (empty t (by omega) _)
     · obtain ⟨s, hs⟩ : ∃ s, t / 4 = s + 1 := ⟨t / 4 - 1, by omega⟩
       obtain ⟨L', h1, h2, h3⟩ := downs u s (t % 4 + 2) (by omega) (i, L) (by rwa [show 4 * s + 2 + (t % 4 + 2) = t by omega])
-      exact found s (by omega) L' h1 (by have h3 : L.last = L'.last := h3; omega) h2
+      exact found s (by omega) (by omega) L' h1 (by have h3 : L.last = L'.last := h3; omega) h2
   · obtain ⟨L', h1, h2, h3⟩ := downs u (t / 4) (t % 4 - 2) (by omega) (i, L) (by rwa [show 4 * (t / 4) + 2 + (t % 4 - 2) = t by omega])
     have h3 : L.last = L'.last := h3
     rcases hl.lt_or_eq with hl | hl
-    · exact found (t / 4) (by omega) L' h1 (by omega) h2
+    · exact found (t / 4) (by omega) (by omega) L' h1 (by omega) h2
     -- the last vote that it binds is the one of this slot
     rcases Nat.eq_zero_or_pos (t / 4) with h0 | h0
     · exact absurd h1 (empty _ (by omega) _)
@@ -429,7 +429,7 @@ theorem holds_lock [Finite V] (h : r.Follows) (hk : 2 ≤ k) (hc : 2 ≤ c) {u :
     · obtain ⟨L₂, h7, h8, h9⟩ := downs u s 3 le_rfl (i, L₁) h4
       have h6 : L'.last = L₁.last := h6
       have h9 : L₁.last = L₂.last := h9
-      exact found s (by omega) L₂ h7 (by omega) (h2.trans (h5.trans h8))
+      exact found s (by omega) (by omega) L₂ h7 (by omega) (h2.trans (h5.trans h8))
 
 /-- A block that a node has when it signs came before, or is its own. -/
 theorem signing_blocks {P : Parts V B} {r : Run P} {u : V} {t : Nat} : ∀ {i : Nat}, r.OwnFirst u t i → ∀ {b : B}, b ∈ (r.within u t i).known.chains → b = ⊥ ∨ ∃ τ ≤ t, r.own u τ = some b ∨ .block b ∈ r.calls u τ
@@ -457,33 +457,65 @@ theorem signing_blocks {P : Parts V B} {r : Run P} {u : V} {t : Nat} : ∀ {i : 
       · cases h3
     · cases h1
 
-/-- **An honest validator votes to leave a height with a block below a lock of the chain**, of this
-time or before. If it signs for its root, honest votes for the root are older still. -/
-theorem signed_at [Finite V] (hx : x.Valid) (h : r.Follows) (hk : 2 ≤ k) (hc : 2 ≤ c) (hq : 3 * r.honestᶜ.ncard < 2 * Nat.card V) : ∀ t, ∀ u ∈ r.honest, ∀ e T, (e, T) ∈ r.signs u t →
+/-- What an honest validator voted for on a chain, it signed for before. -/
+theorem _root_.Consensus.Layers.TodayCalls.Run.Follows.signedOn {P : Parts V B} {r : Run P} (h : r.Follows) (hx : P.text.Valid)
+    {b : B} {u : V} (hu : u ∈ r.honest) {p : Nat × B} (hl : (u, p) ∈ P.text.record.leaving b) : b ≠ ⊥ ∧ r.SignedOn (fun _ => r.honest) b p := by
+  refine ⟨fun e => ?_, fun w τ hw => ?_⟩
+  · rw [e, hx.genesis.1] at hl; exact hl.elim
+  · obtain ⟨t, h1, h2⟩ := h.unforged w τ b hw u hu _ hl
+    obtain ⟨-, i, h3⟩ := h.signed u hu t _ h2
+    exact ⟨t, h1, u, hu, i, h3⟩
+
+/-- **For a fixed set, what two thirds decided, somebody honest signed for before**, if more than a third are honest. -/
+theorem _root_.Consensus.Layers.TodayCalls.Run.Follows.backed [Finite V] {P : Parts V B} {r : Run P} (h : r.Follows) (hx : P.text.Valid) (hq : 3 * r.honestᶜ.ncard < 2 * Nat.card V) : r.Backed (fun _ => r.honest) (twoThirds V B) := fun _ _ hp =>
+  let ⟨_, hu, hs⟩ := honest_in hp.2.1 hq
+  h.signedOn hx hu hs
+
+/-- **What a node may sign lies below a lock of the chain**, of this time or before. If it signs for its root, somebody signed for the root before, and so on. -/
+theorem signed_at [Finite V] {honest : Nat → Set V} {enough : B → Set V → Prop} (hx : x.Valid enough) (h : r.Follows) (hk : 2 ≤ k) (hc : 2 ≤ c) (hb : r.Backed honest enough) : ∀ t u i, r.OwnFirst u t i → ∀ e T, (r.within u t i).MaySign (t / 4) e T →
     (∃ t' ≤ t, ∃ w, 2 ≤ t' ∧ ∃ X ∈ (Pp k c committee x r).holds r.paper w ((t' - 2) / 4), T ≤ X) ∨ T ≤ ⊥ := by
   intro t
   induction t using Nat.strong_induction_on with
   | _ t ih =>
-    intro u hu e T hs
-    obtain ⟨-, i₀, ho, C, h1, -, h2⟩ := h.signed u hu t _ hs
+    rintro u i₀ ho e T ⟨C, h1, -, h2⟩
     have hT : T ≤ C := h2.1.1
     rcases h1 with ⟨L, ⟨i, hL, hl⟩, h3⟩ | rfl
     · obtain ⟨L', h4, h5, h6⟩ := low_within (r := r) u t _ (i, L) hL
-      obtain ⟨t', a, b, X, hX, h7⟩ := holds_lock h hk hc (u := u) (t := t) (L := L') ⟨i, h4, h6 ▸ hl⟩
+      obtain ⟨t', a, -, b, X, hX, h7⟩ := holds_lock h hk hc (u := u) (t := t) (L := L') ⟨i, h4, h6 ▸ hl⟩
       exact Or.inl ⟨t', a, u, b, X, hX, hT.trans (h3.trans (h5.trans h7))⟩
     have hsane : Sane x (r.within u t i₀).known := ((fine (r := r) u t).2 i₀).sane
-    rcases hsane.root with h0 | ⟨b, hb, e', hf⟩
+    rcases hsane.root with h0 | ⟨b, hb', e', hf⟩
     · exact Or.inr (hT.trans h0.le)
-    obtain ⟨u', hu', hs'⟩ := honest_in (hx.rules.finalize b e' _ hf).2.2.2.1 hq
-    rcases signing_blocks ho hb with rfl | ⟨τ, h3, h4⟩
-    · rw [hx.genesis.1] at hs'; exact hs'.elim
-    obtain ⟨t₂, h5, h6⟩ := h.unforged u τ b h4 u' hu' _ hs'
-    rcases ih t₂ (by omega) u' hu' _ _ h6 with ⟨t', a, w, b, X, hX, h7⟩ | h7
+    obtain ⟨hne, hs⟩ := hb b _ (hx.rules.decided hf)
+    obtain ⟨τ, h3, h4⟩ := (signing_blocks ho hb').resolve_left hne
+    obtain ⟨t₂, h5, u', -, i', ho', h6⟩ := hs u τ h4
+    rcases ih t₂ (by omega) u' i' ho' _ _ h6 with ⟨t', a, w, b, X, hX, h7⟩ | h7
     · exact Or.inl ⟨t', by omega, w, b, X, hX, hT.trans h7⟩
     · exact Or.inr (hT.trans h7)
 
-theorem tied [Finite V] (hx : x.Valid) (h : r.Follows) (hk : 2 ≤ k) (hc : 2 ≤ c) (hq : 3 * r.honestᶜ.ncard < 2 * Nat.card V) :
-    Tied x.record x.justified r.knows ((Pp k c committee x r).locked r.paper) r.paper r.honest where
+/-- What honest validators signed for on a chain that a node has was locked before. -/
+theorem signed_low [Finite V] {honest : Nat → Set V} {enough : B → Set V → Prop} (hx : x.Valid enough) (h : r.Follows) (hk : 2 ≤ k) (hc : 2 ≤ c) (hb : r.Backed honest enough) {v : V} {t : Nat} {b : B} (hb' : b ∈ r.paper.has v t)
+    {p : Nat × B} (hne : b ≠ ⊥) (hs : r.SignedOn honest b p) : ∃ t' < t, ∃ w, (Pp k c committee x r).locked r.paper w t' p.2 ∨ p.2 ≤ (r.knows w t').root := by
+  obtain ⟨τ, h1, h2⟩ := (from_blocks (at_fine v t) hb').resolve_left hne
+  obtain ⟨t₂, h3, u, -, i, ho, h4⟩ := hs v τ h2
+  rcases signed_at hx h hk hc hb t₂ u i ho _ _ h4 with ⟨t', a, w, h5⟩ | h5
+  · exact ⟨t', by omega, w, Or.inl h5⟩
+  · exact ⟨0, by omega, u, Or.inr (h5.trans bot_le)⟩
+
+/-- What a chain finalized was locked two steps before, if whoever voted to finalize it had a chain on which somebody honest had signed for it. -/
+theorem final_first [Finite V] {honest : Nat → Set V} {enough : B → Set V → Prop} (hx : x.Valid enough) (h : r.Follows) (hk : 2 ≤ k) (hc : 2 ≤ c) (hb : r.Backed honest enough)
+    (hj : ∀ b p, x.record.final b = some p → ∀ v t, r.own v t = some b ∨ .block b ∈ r.calls v t → ∃ t' < t, ∃ u, ∃ i, r.OwnFirst u t' i ∧ ∃ b' ∈ (r.within u t' i).known.chains, b' ≠ ⊥ ∧ r.SignedOn honest b' p)
+    {v : V} {t : Nat} {b : B} (hb' : b ∈ r.paper.has v t) {p : Nat × B} (hF : x.record.final b = some p) : ∃ t' < t, ∃ t'' < t', ∃ w, (Pp k c committee x r).locked r.paper w t'' p.2 ∨ p.2 ≤ (r.knows w t'').root := by
+  obtain ⟨τ, h1, h2⟩ := (from_blocks (at_fine v t) hb').resolve_left (hb b p (hx.rules.decided hF)).1
+  obtain ⟨t₁, h3, u, i, ho, b', h4, hne, hs⟩ := hj b p hF v τ h2
+  obtain ⟨τ', h5, h6⟩ := (signing_blocks ho h4).resolve_left hne
+  obtain ⟨t₂, h7, u', -, i', ho', h8⟩ := hs u τ' h6
+  rcases signed_at hx h hk hc hb t₂ u' i' ho' _ _ h8 with ⟨t', a, w, h9⟩ | h9
+  · exact ⟨t₁, by omega, t', by omega, w, Or.inl h9⟩
+  · exact ⟨t₁, by omega, 0, by omega, u, Or.inr (h9.trans bot_le)⟩
+
+theorem tied [Finite V] {honest : Nat → Set V} {enough : B → Set V → Prop} (hx : x.Valid enough) (h : r.Follows) (hk : 2 ≤ k) (hc : 2 ≤ c) (hb : r.Backed honest enough) :
+    Backed x.record x.justified r.knows ((Pp k c committee x r).locked r.paper) r.paper enough where
   grows := hx.grows
   justifies := hx.justifies
   same := fun _ _ => rfl
@@ -491,18 +523,14 @@ theorem tied [Finite V] (hx : x.Valid) (h : r.Follows) (hk : 2 ≤ k) (hc : 2 �
   genesis := fun v t => (at_fine v t).sane.genesis
   root := fun v t => (at_fine v t).sane.root
   pair := fun v t => (at_fine v t).sane.pair
-  signed := by
-    intro v t b hb e T u hu hl
-    rcases from_blocks (at_fine v t) hb with rfl | ⟨τ, h1, h2⟩
-    · rw [hx.genesis.1] at hl; exact hl.elim
-    obtain ⟨t₂, h3, h4⟩ := h.unforged v τ b h2 u hu _ hl
-    rcases signed_at hx h hk hc hq t₂ u hu _ _ h4 with ⟨t', a, w, h5⟩ | h5
-    · exact ⟨t', by omega, w, Or.inl h5⟩
-    · exact ⟨0, by omega, u, Or.inr (h5.trans bot_le)⟩
+  signed := fun _ _ _ _ _ _ _ hu => hu.elim
+  backed := fun _ _ b hb' p hp =>
+    let ⟨hne, hs⟩ := hb b p hp
+    signed_low hx h hk hc hb hb' hne hs
 
 /-! ### The outcome -/
 
-theorem refines [Finite V] (hx : x.Valid) (h : r.Follows) : r.outcome.Refines (r.paper.outcome (Pp k c committee x r)) where
+theorem refines [Finite V] {enough : B → Set V → Prop} (hx : x.Valid enough) (h : r.Follows) : r.outcome.Refines (r.paper.outcome (Pp k c committee x r)) where
   good := fun _ hs => hs
   onTime := fun _ hs => hs
   awake := funext fun s => (awake_eq s).symm
@@ -518,13 +546,21 @@ theorem refines [Finite V] (hx : x.Valid) (h : r.Follows) : r.outcome.Refines (r
 /-- **The run of the chain in a run of the nodes is a run of today's Goldilocks on paper**, with the
 same outcome. -/
 theorem nodesRun : NodesRun := by
-  intro V B _ _ _ k c committee x r hk hc hx h hq
-  refine ⟨⟨hx.ranks, follows hx h, hx.rules, tied hx h hk hc hq, hq⟩, refines hx h, fun v t => ?_⟩
+  intro V B _ _ _ k c committee x r honest enough hk hc hx h hb
+  refine ⟨⟨hx.ranks, follows hx h, hx.rules, tied hx h hk hc hb⟩, refines hx h, fun v t => ?_⟩
   change _ ⊆ (r.at v (t + 1)).known.chains
   by_cases h1 : t % 4 = 1
   · rw [at_id (by omega)]; exact (later_state v (Nat.le_succ t)).1.grows.1
   · have := ((at_later h v (Nat.le_succ t)).1 h1).grows.1
     rwa [at_id h1] at this
+
+/-- **For a fixed set** the votes themselves are those of the honest. -/
+theorem paperRuns [Finite V] (hk : 2 ≤ k) (hc : 2 ≤ c) (hx : x.Valid) (h : r.Follows) (hq : 3 * r.honestᶜ.ncard < 2 * Nat.card V) : Today.Runs k c committee x.rank r.paper x.record x.justified r.knows r.honest :=
+  have hb := h.backed hx hq
+  { ranks := hx.ranks, chain := follows hx h, finality := hx.rules, enough := hq
+    tied :=
+      { tied hx h hk hc hb with
+        signed := fun _ _ _ hv e T _ hu hl => (h.signedOn hx hu hl).elim fun hne hs => signed_low (p := (e, T)) hx h hk hc hb hv hne hs } }
 
 end Consensus.Layers.TodayCalls
 end

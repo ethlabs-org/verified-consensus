@@ -1,7 +1,8 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.GoldilocksLink
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Growing.QuorumFacts
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.HealthyFacts
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.RunMap
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Queries.HealthyRunStock
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.ContractDefs
 import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.OnRuns
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.LocalFacts
@@ -99,27 +100,6 @@ theorem compiled_quorumFacts (hS : S.quorum = M.quorum) (hM : M.HandsOver) {K : 
       (noCollRun_simTraceAt S rho hn hv hc) hrun.genesis_root_ok
       (fun y => Compose.requirements_from _ (hrun.vstart y)) hy hX)
     (L.tablesBelow hv hβ bound b)
-
-/-- **The healthy regime of Goldilocks gives `HealthyFacts`**: the healthy service
-from GST `gst` and the bound on the tables in use, on a valid run without a hash collision. -/
-theorem compiled_healthyFacts (hS : S.quorum = M.quorum) (hM : M.HandsOver)
-    (A : HealthyAssumptions S)
-    (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
-    (hv : rho.ExecutionValid) (hc : ¬ rho.HashCollision) {gst : Time}
-    (service : HealthyService (healthyAdvert A) rho gst)
-    (bound : FaultsBelow (healthyAdvert A) M
-      (compiledHost S (pubOf E) hn) rho) :
-    Generic.HealthyFacts (goldilocksRunMap S rho hn hv)
-      (Obligations.K S A) gst := by
-  obtain ⟨sync, awake, slow, com⟩ := service
-  have hβ : (healthyAdvert A).params.β ≤ 1 / 3 :=
-    (Obligations.meetsObligations_optimalFaultTolerance S A).β_eq.le
-  have q := compiled_quorumFacts hS hM hβ rho hn hv hc bound rho.horizon
-  refine healthyFacts_iff.2 ⟨(Model.sysOf_delivers_iff rho _ _).2 sync, awake,
-    (Model.sysOf_slowWithin_iff rho _ _).2 slow, ?_,
-    q.faulty, q.pass, q.agree, q.entry⟩
-  rw [← selected_eq rho] at com
-  exact com
 
 end Run
 end Consensus.Goldilocks.TableRule

@@ -85,7 +85,7 @@ theorem vote_keeps (h : r.Follows) {v : V} {s : Nat} (M : TodayCalls.State (node
     · rw [within_len (hi.trans (Nat.le_succ i)), ← within_len hi]; exact ih
 
 /-- **The fast lock of the last count is still there when a node signs.** -/
-theorem new_lock [Finite V] (h : r.Follows) (hx : x.Valid) (hk : 2 ≤ k) (hc : 2 ≤ c) {u : V} {j t i : Nat} (h1 : 4 * j + 6 ≤ t) (h2 : t ≤ 4 * j + 9) (hu : u ∈ r.upTo j 6) (ho : r.OwnFirst u t i) {L : Lock B}
+theorem new_lock [Finite V] (h : r.Follows) {enough : B → Set V → Prop} (hx : x.Valid enough) (hk : 2 ≤ k) (hc : 2 ≤ c) {u : V} {j t i : Nat} (h1 : 4 * j + 6 ≤ t) (h2 : t ≤ 4 * j + 9) (hu : u ∈ r.upTo j 6) (ho : r.OwnFirst u t i) {L : Lock B}
     (hL : L ∈ newLocks k c committee (TodayCalls.lim r) (.fast k c) twoProposals (writes r) r.paper u j) {C : B} (hC : C ≤ L.block) (hf : ∀ t', 4 * j + 6 ≤ t' → t' ≤ t → C ∈ (TodayCalls.lim r u t').cross) (hf' : C ∈ ((r.within u t i).known.limits x.record).cross)
     (hq : 4 * j + 8 ≤ t → (∀ w ∈ (writes r).all u (j + 2), C ∈ w.limits.cross) ∧ Tolerated cnt committee (j + 1) (r.paper.view twoProposals u (j + 1)) C) :
     ∃ L', (j, L') ∈ (lks (r.within u t i)).locks ∧ L'.kind = "fast" ∧ C ≤ L'.block ∧ j + 2 ≤ L'.last := by
@@ -165,7 +165,7 @@ theorem locks_others {rank : B → Nat} {f : Record V B} {K : V → Nat → Know
       rw [ih]
       rfl
   have hold : ∀ v t T, (signerLocks k c committee rank f K q { R with others := o }).holds v t T = (signerLocks k c committee rank f K q R).holds v t T := fun v t T => by
-    change ((_ ∧ ∃ X ∈ Lock.block '' (q.stock (La k c committee) _ (Fresh.fast k c) twoProposals { R with others := o } v _).all, _) ∨ _) = _
+    change (((_ ∧ ∃ X ∈ Lock.block '' (q.stock (La k c committee) _ (Fresh.fast k c) twoProposals { R with others := o } v _).all, _) ∨ _) ∨ _) = _
     rw [e]
     rfl
   have write : ∀ v j, newLocks k c committee (fun v t => (K v t).limits f) (.fast k c) twoProposals q { R with others := o } v j = newLocks k c committee (fun v t => (K v t).limits f) (.fast k c) twoProposals q R v j := fun v j => by
@@ -183,6 +183,14 @@ theorem trim_growing [Finite V] {e : Today.FinalityRun V B} {g z : Nat} (hm : �
   rw [trim_knows, trim_writes, trim_paper, locks_others]
   obtain ⟨-, h2, h3, h4, h5, h6, ⟨⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10⟩, b1, b2, b3, b4⟩, h7⟩ := h
   exact ⟨hm, h2, h3, h4, h5, h6, ⟨⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10⟩, b1, b2, b3, b4⟩, h7⟩
+
+/-- Nor for any quorum rule. -/
+theorem trim_backedGrowing [Finite V] {e : Today.FinalityRun V B} {g z : Nat} {honest : Nat → Set V} {enough tested : B → Set V → Prop} (hm : ∀ s, (trim r).voters s ∪ (trim r).others s ⊆ committee s)
+    (h : Today.BackedGrowing committee (signerLocks k c committee x.rank x.record r.knows (writes r) r.paper) r.paper x.record x.justified r.knows honest e enough tested g z) :
+    Today.BackedGrowing committee (signerLocks k c committee x.rank x.record (trim r).knows (writes (trim r)) (trim r).paper) (trim r).paper x.record x.justified (trim r).knows honest e enough tested g z := by
+  rw [trim_knows, trim_writes, trim_paper, locks_others]
+  obtain ⟨-, h2, h3, h4, h5, h6, h7, h8, h9, ⟨⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10⟩, b1, b2, b3, b4⟩, h10⟩ := h
+  exact ⟨hm, h2, h3, h4, h5, h6, h7, h8, h9, ⟨⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10⟩, b1, b2, b3, b4⟩, h10⟩
 
 end Consensus.Layers.Optimistic.Link
 end

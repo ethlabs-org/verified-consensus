@@ -9,7 +9,7 @@ public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.FixedFaults
 public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Certificates
 public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Chains
 import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Trees
-import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Viability
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Cache
 
 public section
 
@@ -30,14 +30,6 @@ variable {P : Params} {A : NodeAC P} {dg : Digest (List (FG.Att P.n)) A.Payload}
   {tr : RunTrace A} {ini : Fin P.n → A.State} {y : Fin P.n}
 
 /-! ## The FG state of an honest node -/
-
-/-- An honest signed attestation targets an entry held by its signer, at any AC start. -/
-theorem signAt_entry_from (h : LocalRun proposer dg H sg tr ini) (hy : y ∈ H) {k : Nat}
-    {att : FG.Att P.n} (hs : tr.SignAt y k att) :
-    ∃ E ∈ (tr.state y k).fg.tree, E.root = att.T ∧ ((tr.state y k).fg.σ E.root).h = att.h := by
-  obtain ⟨src, hc⟩ := hs
-  exact ProtocolBlocks.exists_entry_of_createAtt (Compose.fg_reachable h hy k)
-    (h.cutLaw y hy k _ hc).1
 
 /-- One cut of an honest node: its FG state stays, accepts a block, or processes an
 attestation. -/
@@ -60,33 +52,12 @@ theorem fg_step (h : LocalRun proposer dg H sg tr ini) (hy : y ∈ H) (m : Nat) 
   · rw [Trace.state_succ_of_not _ fun c hc' => hc ⟨c, hc'⟩]
     exact Or.inl rfl
 
-/-- `Σ.h_max` of an honest node only grows. -/
-theorem hmax_mono (h : LocalRun proposer dg H sg tr ini) (hy : y ∈ H) :
-    Monotone fun m => (tr.state y m).fg.hmax := by
-  refine monotone_nat_of_le_succ fun m => ?_
-  rcases fg_step h hy m with he | ⟨B, -, hB⟩ | ⟨a, -, he⟩
-  · rw [he]
-  · obtain ⟨pr, σ', -, -, -, -, -, he⟩ := Store.onBlock_eq_some hB
-    rw [he, (Store.addAtts_eq _ _).choose_spec, (Store.updateFinality_spec _ _).2.2.2.1]
-    exact le_max_left _ _
-  · obtain ⟨atts, ha⟩ := (tr.state y m).fg.onAttestation_eq a
-    rw [he, ha]
-
 /-- A block that an honest node accepts at cut `k` is in its FG state after the cut. -/
 theorem accept_mem_from (h : LocalRun proposer dg H sg tr ini) (hy : y ∈ H) {k : Nat}
     {B : A.Blk} (hA : tr.AcceptAt y k B) : B ∈ (tr.state y (k + 1)).fg.tree := by
   rw [tr.state_succ_of_call hA, (Store.tree_grows _ _ _ _
     (Compose.fg_reachable h hy k)).1 B _ (h.cutLaw y hy k _ hA).2.1]
   exact Set.mem_insert _ _
-
-/-- Ancestry inside the honest blocks below a block of an honest tree is ancestry in that tree
-(honest trees are parent-closed down to genesis), at any start. -/
-theorem store_anc_of_honest_anc_from (h : LocalRun proposer dg H sg tr ini)
-    (hnc : Compose.NoCollRun dg tr) (hy : y ∈ H) {k : Nat} {B C : A.Blk}
-    (hBC : Anc (tr.HonestBlocks H) B C) (hC : C ∈ (tr.state y k).fg.tree) :
-    (tr.state y k).fg.Anc B C :=
-  Consensus.ProtocolBlocks.anc_of_anc_universe (Compose.fg_reachable h hy k)
-    (Compose.honest_blocks_coherent h hnc) (fun _ hX => ⟨y, hy, k, hX⟩) hBC hC
 
 /-- An attestation in the pool of an honest node was processed by it at an earlier cut. -/
 theorem pool_processed (h : LocalRun proposer dg H sg tr ini) (hy : y ∈ H)

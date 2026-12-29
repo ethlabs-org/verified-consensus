@@ -9,8 +9,7 @@ public import ConsensusLean.Instances.Goldilocks.TableRule.View
 
 **Not certified.** `GoldilocksWith M r` is the text of the certified `GoldilocksDynamicCorrect`,
 with a mechanism `M` in the place of dynasties and `r` handoffs in the place of three. At `dynasty`
-and `3` the two are the same by definition (`goldilocksDynamicCorrect`, `Proofs/DynastyRule/Main`).
--/
+and `3` the two are the same by definition (`Slots/CertifiedDynamic` of the layers). -/
 
 namespace Consensus.Goldilocks.TableRule
 open AsChainShape

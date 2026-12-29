@@ -2,7 +2,8 @@ module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Regimes.Outputs
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.FGProjection
 public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Frame
-public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.LockStore
+public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.LockStore.Unlock
+public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.LockStore.Requirements
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.PoolFacts
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Client
 

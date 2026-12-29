@@ -30,7 +30,7 @@ variable {life g h lo : Nat} (D : Sure r life g h lo)
 include D
 
 theorem count_known {v n C} (hn : (Oc r).Settled life g n) (hC : r.outcome.confirms v n C) : Car r n C ∨ r.paper.Found n C :=
-  (D.rounds.round n hn).confirmed ((confirms_iff D.follows D.two.1 D.two.2 D.valid.rules.tree).1 hC)
+  (D.rounds.round n hn).confirmed ((confirms_iff D.follows D.two.1 D.two.2 D.tree).1 hC)
 
 theorem kept_of {v t i C} (h1 : C ≤ (r.within v t i).known.root ∨ (r.within v t i).known.root ≤ C ∧ C ≤ memo r v t i) : C ≤ kept r v t i := by
   rcases h1 with h1 | ⟨h1, h2⟩
@@ -74,7 +74,7 @@ theorem shows_all {v t i n H C} (R : Reader r v t i (n + 1)) (hH : Leads r v t i
     (hA : (Oc r).AllVoteFor n C ∨ r.outcome.confirms v n C) : C ≤ kept r v t i ∧ C ≤ H := by
   obtain ⟨t1, t2⟩ := R.slot
   have T := D.rounds.round n hn
-  have hc : r.outcome.confirms v n C := hA.elim (fun h => (confirms_iff D.follows D.two.1 D.two.2 D.valid.rules.tree).2 (T.confirms h (Or.inl (R.last (Nat.succ_pos n))))) id
+  have hc : r.outcome.confirms v n C := hA.elim (fun h => (confirms_iff D.follows D.two.1 D.two.2 D.tree).2 (T.confirms h (Or.inl (R.last (Nat.succ_pos n))))) id
   have kn := D.count_known hn hc
   refine ⟨?_, D.head_all hj (by have := D.rounds.near; have := hn.2.1; omega) R hH (T.next kn)⟩
   have hle : 4 * n + 6 < t ∨ t = 4 * n + 6 ∧ 0 ≤ i := by omega
@@ -180,8 +180,18 @@ theorem shows_led {v t i j H s p Q} (hs : (Oc r).Settled life g s) (hl : (Oc r).
     (lead : Leads r v t i j H) : Q.block ≤ kept r v t i ∧ Q.block ≤ H := by
   obtain ⟨n, rfl⟩ : ∃ n, j = n + 1 := ⟨j - 1, by omega⟩
   have hn : (Oc r).Settled life g n := D.rounds.between hs hj (by omega) (by omega)
-  refine D.shows_all R lead hj hn (Or.inr ((confirms_iff D.follows D.two.1 D.two.2 D.valid.rules.tree).2 ?_))
+  refine D.shows_all R lead hj hn (Or.inr ((confirms_iff D.follows D.two.1 D.two.2 D.tree).2 ?_))
   exact (round_claims D.rounds.round).2.2 s p Q hs hl trivial n (by omega) (fun i a b => hn.1 i (by have := hs.2.1; omega) b) v (Or.inl (R.last (Nat.succ_pos n)))
+
+/-- **The block of a sole leader is shown from 2 delays into its slot on**, if three quarters of the committee vote in this slot. The reader was up in the slot before and in these 2 delays. -/
+theorem shows_early (rule : (writes r).Rule (Today.locks (fun _ A => A.ncard) committee k c) (TodayCalls.lim r) (Fresh.fast k c) (fun _ A => A.ncard) committee twoProposals r.paper) {v t i j H s p Q} (hs : (Oc r).Settled life g s) (hh : h ≤ s) (hl : (Oc r).onlyLeader s p Q) (hq : 3 * (committee (s + 1)).ncard ≤ 4 * (r.voters (s + 1) ∩ committee (s + 1)).ncard) (hv : v ∈ r.paper.awake s) (hv2 : v ∈ r.paper.up (s + 1) 2)
+    (ht : 4 * (s + 1) + 2 ≤ t) (hj : (Oc r).Settled life g j) (R : Reader r v t i j) (lead : Leads r v t i j H) : Q.block ≤ kept r v t i ∧ Q.block ≤ H := by
+  have t2 := R.slot
+  have G := D.rounds.given
+  obtain ⟨w, hw, hQ⟩ := (D.rounds.round s hs).fast rule hl (hj.1 (s + 1) (by have := hs.2.1; omega) (by omega)).1.toOnTime hq hv hv2 (D.rounds.stock v s hh hs (G.chain.before s 4 6 (by omega) hv))
+  obtain ⟨t₀, i₀, h4, -, h6⟩ := all_from hw
+  obtain ⟨a, b⟩ := D.at_once h6 (Or.inl (by omega)) R lead hj (by omega) (by have := hs.2.1; omega)
+  exact ⟨hQ.trans a, hQ.trans b⟩
 
 /-! ## The claims -/
 
@@ -242,8 +252,8 @@ end Sure
 /-! ## Through an outage -/
 
 section
-variable {finals : V → Nat → Set (Nat × B)} {m e s₀ : Nat} {C : B} (hx : x.Valid) (h : r.Follows) (hk : 2 ≤ k) (hc : 2 ≤ c)
-  (runs : Runs k c committee x.rank r.paper x.record x.justified r.knows r.honest (writes r))
+variable {finals : V → Nat → Set (Nat × B)} {m e s₀ : Nat} {C : B} {enough : B → Set V → Prop} (hx : x.Valid enough) (h : r.Follows) (hk : 2 ≤ k) (hc : 2 ≤ c)
+  (runs : Runs k c committee x.rank r.paper (x.record.byAll x.justified enough) x.justified r.knows Set.univ (writes r))
   (G : Given k c committee x.rank (TodayCalls.lim r) r.paper.domain (writes r) r.paper)
 include hx h hk hc runs G
 
@@ -273,11 +283,14 @@ theorem outage_shows {v t i j H} (Th : G.Through m e s₀ (j + 1) C) (good : ∀
   have fits : Fits r v t i C := by
     refine ⟨root, fun hC => ?_, fun L hL => ?_⟩
     · refine fits_under hx runs (T := 4 * j + 6) ((fine (r := r) v t).2 i).sane hg.1 hC root (fun u t' ht Y hY => ?_) fun u t' ht => ?_
-      · rcases hY with ⟨h2, X, hX, h3⟩ | ⟨h2, y, hy, h3⟩
-        · exact one_down G.chain.tree (Th.fit ((t' - 2) / 4) (by omega) u X (Or.inl hX)) le_rfl h3
-        · rcases Nat.lt_or_ge ((t' - 1) / 4) (j + 1) with h4 | h4
+      · have early : ∀ {n} {y : Write V B}, n ≤ j + 1 → y ∈ (writes r).all u n → Y ≤ y.block → OneChain C Y := fun {n y} h2 hy h3 => by
+          rcases h2.lt_or_eq with h4 | rfl
           · exact Th.quick h4 ⟨u, y, hy, h3⟩
-          · exact one_down G.chain.tree (quick (by rwa [show (t' - 1) / 4 = j + 1 by omega] at hy)) le_rfl h3
+          · exact one_down G.chain.tree (quick hy) le_rfl h3
+        rcases hY with (⟨h2, X, hX, h3⟩ | ⟨h2, y, hy, h3⟩) | ⟨h2, y, hy, h3⟩
+        · exact one_down G.chain.tree (Th.fit ((t' - 2) / 4) (by omega) u X (Or.inl hX)) le_rfl h3
+        · exact early (by omega) hy h3
+        · exact early (by omega) hy h3
       · exact outage_root G Th (v := u) (Nat.lt_succ_self j) (at_later h u (by omega)).2.2
     · have old : ∀ {n} {M : Lock B}, n ≤ j → M ∈ (stk r v n).older ∨ M ∈ (stk r v n).recent → OneChain C M.block := fun hn hM => Th.fit _ (by omega) v _ (stock_holds hM)
       rcases Sure.lock_source h hk hc R L hL with ⟨-, M, hM, h1⟩ | ⟨-, w, hw, h1⟩ | ⟨p, rfl, ⟨M, hM, h1⟩ | ⟨M, hM, h1⟩ | ⟨w, hw, h1⟩ | ⟨R', hR, h1⟩⟩
@@ -300,8 +313,8 @@ theorem outage_shows {v t i j H} (Th : G.Through m e s₀ (j + 1) C) (good : ∀
 end
 
 namespace Sure
-variable (D : Sure r k 0 0) {head : V → Moment → B} (hH : LeadsAll r head)
-  (runs : Runs k c committee x.rank r.paper x.record x.justified r.knows r.honest (writes r))
+variable {enough : B → Set V → Prop} (D : Sure r k 0 0) {head : V → Moment → B} (hH : LeadsAll r head)
+  (runs : Runs k c committee x.rank r.paper (x.record.byAll x.justified enough) x.justified r.knows Set.univ (writes r))
 include D runs
 
 /-- **What a node confirmed or saw early enough before an outage**: where it was solid. -/
@@ -316,7 +329,7 @@ theorem solid_before {m : Nat} (st : ∀ i < m, (Oc r).Settled k 0 i) {u t₀ i�
   · exact ⟨t₁ / 4, by omega, Or.inl (Or.inr (quickly_down h3 (quick D hw)))⟩
 
 /-- **What a reader showed early enough before an outage, every reader shows** once a good slot after it was counted. -/
-theorem after_outage {m e : Nat} (O : (Oc r).Outage k k m e) {u t₀ i₀ C} (h1 : t₀ / 4 + 1 + k ≤ m) (h2 : C ≤ kept r u t₀ i₀) {v t i j H} (h5 : e < j)
+theorem after_outage (hx : x.Valid enough) {m e : Nat} (O : (Oc r).Outage k k m e) {u t₀ i₀ C} (h1 : t₀ / 4 + 1 + k ≤ m) (h2 : C ≤ kept r u t₀ i₀) {v t i j H} (h5 : e < j)
     (good : ∀ i, e ≤ i → i ≤ j → (Oc r).good i) (h7 : Reader r v t i j) (lead : Leads r v t i j H) : C ≤ kept r v t i ∧ C ≤ H := by
   have G := D.rounds.given
   have ht := G.chain.tree
@@ -346,8 +359,8 @@ theorem after_outage {m e : Nat} (O : (Oc r).Outage k k m e) {u t₀ i₀ C} (h1
   have hle : 4 * p + 6 < t ∨ t = 4 * p + 6 ∧ 0 ≤ i := by omega
   have grow := later_moment (r := r) (v := v) (t := 4 * p + 6) (i := 0) hle
   have root : OneChain C (r.within v t i).known.root := outage_root G Th (v := v) (Nat.lt_succ_self (p + 1)) (D.at_count t1.2).2
-  refine outage_shows D.valid D.follows D.two.1 D.two.2 runs G Th good h5 (by omega) hA h7 lead ?_ (D.rec_mem v _ _)
-  rcases D.count_rec ((confirms_iff D.follows D.two.1 D.two.2 D.valid.rules.tree).2 conf) with h3 | h3
+  refine outage_shows hx D.follows D.two.1 D.two.2 runs G Th good h5 (by omega) hA h7 lead ?_ (D.rec_mem v _ _)
+  rcases D.count_rec ((confirms_iff D.follows D.two.1 D.two.2 D.tree).2 conf) with h3 | h3
   · exact Or.inr (h3.trans grow.2)
   rcases root with h4 | h4
   · exact Or.inr h4
@@ -357,9 +370,15 @@ theorem after_outage {m e : Nat} (O : (Oc r).Outage k k m e) {u t₀ i₀ C} (h1
   rw [show t' / 4 = p + 1 + 1 by omega] at this
   exact quick this
 
+/-- **In an outage all vote for what a reader showed early enough before it.** Slot `e` is the last that the outage reaches. -/
+theorem votes_in_outage {m e : Nat} (O : (Oc r).Outage k k m e) {u t₀ i₀ C} (h1 : t₀ / 4 + 1 + k ≤ m) (h2 : C ≤ kept r u t₀ i₀) : (Oc r).AllVoteFor e C := by
+  have short := O.short
+  obtain ⟨s₀, hs, hC⟩ := D.solid_before runs (fun i hi => ⟨fun j _ b => O.before j (by omega), Nat.zero_le i, Or.inl rfl⟩) h1 h2
+  exact (D.rounds.given.outage_solid O (by omega : s₀ + k + 1 ≤ m) hC).1 e (by omega) fun i a b => by omega
+
 include hH in
 /-- **The output survives an outage.** -/
-theorem survives : (display r head).Survives ((writes r).either (outcome r)) k k := by
+theorem survives (hx : x.Valid enough) : (display r head).Survives ((writes r).either (outcome r)) k k := by
   intro m e u m₀ C O h1 h2
   have O : (Oc r).Outage k k m e := ⟨O.before, O.last, O.short, O.binds, by
     have := O.stayed
@@ -374,7 +393,7 @@ theorem survives : (display r head).Survives ((writes r).either (outcome r)) k k
   have k2 := D.two.1
   constructor
   · -- after the first good slot
-    exact fun v m' h5 h6 h7 => D.after_outage runs O h1 h2.1 h5 (fun i a b => h6 i a b) h7 (hH v m' h7)
+    exact fun v m' h5 h6 h7 => D.after_outage runs hx O h1 h2.1 h5 (fun i a b => h6 i a b) h7 (hH v m' h7)
   · -- during the outage
     intro v ha m' h5 h6 h7 E hE
     have h5 : m < slotAt (ofLex m').1 := h5
@@ -388,7 +407,7 @@ theorem survives : (display r head).Survives ((writes r).either (outcome r)) k k
     rcases D.rec_from v (ofLex m').1 (ofLex m').2 with h4 | ⟨i, hi, h4⟩ | ⟨t₁, i₁, w, hw, h8, h4⟩
     · exact Or.inr ((h3.trans h4.le).trans bot_le)
     · refine one_down ht ?_ le_rfl h3
-      have hP := (confirms_iff D.follows D.two.1 D.two.2 D.valid.rules.tree).1 h4
+      have hP := (confirms_iff D.follows D.two.1 D.two.2 D.tree).1 h4
       rcases Nat.lt_or_ge i m with h8 | h8
       · exact D.rounds.kn_one (settled s₀ (by omega)) (settled i h8) (Or.inl hC) (Or.inl (D.count_known (settled i h8) h4))
       · obtain ⟨qr, hq⟩ := uncontestedReads G.counts G.domain G.knows G.finite G.chain G.law
@@ -406,17 +425,24 @@ namespace Consensus.Layers.Optimistic
 
 open Chain Finality Framed Node TodayCalls Link
 
+section
+variable {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {k c : Nat} {committee : Nat → Set V} {x : Text V B} {r : TodayCalls.Run (nodes k c committee x)} {finals : V → Nat → Set (Nat × B)}
+  {honest : Nat → Set V} {enough : B → Set V → Prop}
+
 /-- **What users see of nodes that confirm early**, from a good start. -/
-theorem nodesShow {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {k c : Nat} : NodesShow V B k c := by
-  intro committee x r finals head hk hc hx h ha hq few hH
+theorem show_of (hk : 2 ≤ k) (hc : 2 ≤ c) (hx : x.Valid enough) (h : r.Follows) (ha : Assumed r committee finals enough) (hq : NodesBacked r committee honest enough)
+    (few : Chain.FewOthers (fun _ A => A.ncard) committee r.others) {head : V → Moment → B} (hH : LeadsAll r head) :
+    (display r head).Guarantees ((writes r).either (outcome r)) k k (outages := True) ∧ ShowsAtOnce r head k 0 := by
   have D := sure_start hk hc hx h ha hq few
-  have runs := (quickNodesRun V B k c committee x r finals hk hc hx h ha hq).1
+  have := ha.someone
+  have runs := (quickNodesRun V B k c committee x r finals _ _ hk hc hx h ha hq).1.toRuns
   have st : ∀ {j s}, (Oc r).Settled k 0 j → s ≤ j → (Oc r).Settled k 0 s := fun hj hs => ⟨fun i a b => hj.1 i a (by omega), Nat.zero_le _, Or.inl rfl⟩
-  exact ⟨⟨D.safe hH le_rfl fun v m C _ hv hj hC => D.source_of hj (Reader.slot hv).2 hC.1 fun _ s hs _ => st hj hs, D.hasAll hH, D.live hH, fun _ => D.survives hH runs⟩, D.atOnce hH le_rfl⟩
+  exact ⟨⟨D.safe hH le_rfl fun v m C _ hv hj hC => D.source_of hj (Reader.slot hv).2 hC.1 fun _ s hs _ => st hj hs, D.hasAll hH, D.live hH, fun _ => D.survives hH runs hx⟩, D.atOnce hH le_rfl⟩
 
 /-- **And once the chain is renewed.** -/
-theorem nodesShowAgain {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {k c : Nat} : NodesShowAgain V B k c := by
-  intro committee x r finals head g H a hk hc hx h ha hq few hfew hren hH
+theorem showAgain_of (hk : 2 ≤ k) (hc : 2 ≤ c) (hx : x.Valid enough) (h : r.Follows) (ha : Assumed r committee finals enough) (hq : NodesBacked r committee honest enough) {g H a : Nat}
+    (few : Chain.FewOthers (fun _ A => A.ncard) committee r.others g) (hfew : x.record.Sole x.justified enough) (hren : NodesRenewed r g H a) {head : V → Moment → B} (hH : LeadsAll r head) :
+    (display r head).Recovered ((writes r).either (outcome r)) a ∧ ShowsAtOnce r head 1 (a + 1) := by
   obtain ⟨D, ga⟩ := sure_renewed hk hc hx h ha hq few hfew hren
   refine ⟨⟨D.hasAll hH, D.live hH, fun p X hX => D.safe hH (by have := hX.1.2.1; omega) fun v m C h1 hv hj hC => ?_⟩, fun v t₀ i₀ w hw hg m hm hv hj => ?_⟩
   · obtain ⟨hp, hall, hnew⟩ := hX
@@ -445,6 +471,12 @@ theorem nodesShowAgain {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {k 
     have hj : (Oc r).Settled 1 (a + 1) (slotAt (ofLex m).1) := hj
     have hge := hj.2.1
     exact D.at_once hw h1 hv (hH v m hv) ⟨fun i b1 b2 => (Nat.lt_or_ge a i).elim (fun h => hj.1 i h b2) fun h => by rwa [show i = a by omega], by omega, by omega⟩ hge (by omega)
+
+/-- For a fixed set both follow. -/
+theorem nodesShow : NodesShow V B k c := fun _ _ _ _ _ hk hc hx h ha hq few hH => show_of hk hc hx h ha (ha.backed hx h hq) few hH
+theorem nodesShowAgain : NodesShowAgain V B k c := fun _ _ _ _ _ _ _ _ hk hc hx h ha hq few hfew hren hH =>
+  showAgain_of hk hc hx h ha (ha.backed hx h hq) few (hx.rules.sole hfew) hren hH
+end
 
 end Consensus.Layers.Optimistic
 

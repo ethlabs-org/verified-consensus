@@ -184,15 +184,6 @@ theorem on_iff [gp.StockRule] {c : List (FGBlock gp.n)} {S : Finset (Fin gp.n)} 
     gp.quorum.On c S ↔ gp.q ≤ S.card := by
   rw [StockRule.quorum_eq, QuorumRule.stock_on, q]
 
-/-- With fewer than `q` signers outside `H`, a quorum of the stock rule has a signer in `H`. -/
-theorem exists_mem_of_on [gp.StockRule] {c : List (FGBlock gp.n)} {S : Finset (Fin gp.n)}
-    {H : Set (Fin gp.n)} (hq : Hᶜ.ncard < gp.q) (hS : gp.quorum.On c S) : ∃ v ∈ S, v ∈ H := by
-  by_contra! h
-  have := Set.ncard_le_ncard (s := (S : Set (Fin gp.n))) (t := Hᶜ) h (Set.toFinite _)
-  rw [Set.ncard_coe_finset] at this
-  have := gp.on_iff.1 hS
-  omega
-
 theorem stateTransition_eq_some {σ σ' : ChainState gp.n} {B : FGBlock gp.n} :
     gp.stateTransition σ B = some σ' ↔
       (σ.s < B.slot ∧

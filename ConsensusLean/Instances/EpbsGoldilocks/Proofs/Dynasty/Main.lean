@@ -14,10 +14,6 @@ The certified theorem. It holds for every policy that hands over and settles
 namespace Consensus.EpbsGoldilocks
 open Model Goldilocks.TableRule Goldilocks.DynastyRule
 
-/-- **`EpbsDynamicCorrect` holds.** -/
-theorem epbsDynamicCorrect : EpbsDynamicCorrect :=
-  epbs_with dynasty_handsOver (by decide) dynasty_settles
-
 /-- **The two facts about blocks** hold with dynasties. -/
 theorem epbsDynasty_blockFacts : EpbsBlockFacts dynasty := epbs_blockFacts dynasty_forward
 

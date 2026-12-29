@@ -142,18 +142,6 @@ theorem deliverRecs_label (pr : Nat → Fin P.n) (dg : Digest (List (FG.Att P.n)
         obtain ⟨r, hr, hQ⟩ := ih _ (sub + 1) ⟨w, hw, hc⟩
         exact ⟨r, List.mem_append_right _ hr, hQ⟩
 
-/-- A decoded message in the visit list has its own replay cut. -/
-theorem deliverRecs_message_call (pr : Nat → Fin P.n) (dg : Digest (List (FG.Att P.n)) A.Payload)
-    (y : Fin P.n) (t : Time) (i : Nat) (m : A.Msg)
-    (os : List (ShapeObj P.n K I B)) (st : NodeState A) (sub : Nat)
-    (hm : ∃ o ∈ os, canonEvent C hs o = some (.message m)) :
-    ∃ r ∈ deliverRecs C pr dg hs y t i os st sub, ∃ l, r.label = .ac l ∧ l.call = .message m :=
-  deliverRecs_label C hs pr dg y t i (.message m) (fun c => ∃ l, c = .ac l ∧ l.call = .message m)
-    os st sub hm (by
-      intro s
-      obtain ⟨l, hl, he⟩ := Node.onMessage_cuts y s t m
-      exact ⟨.ac l, [], he, l, rfl, hl⟩)
-
 /-- Any object visited by a receipt is in the received object's recursive closure. -/
 theorem contains_of_mem_delivered {st : S} {o w : ShapeObj P.n K I B}
     (hw : w ∈ delivered C D hs st o) : Model.Obj.Contains o w :=

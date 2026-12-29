@@ -3,23 +3,32 @@
 A reader takes a short, simple protocol and trusts the claims about it. More detailed versions, up to today's certified
 Goldilocks, are built from it in small steps. This file fixes the structure. The code is in `layers/ConsensusLeanLayers`.
 
-**Nothing here is certified.** What we certify is in `Challenge.lean`, and whoever wants to trust the protocols reads that
-([`TRUST.md`](../TRUST.md)). The texts here are shorter, and a proof links them to today's protocols.
+**The statements here are not certified, but the certified theorems are proved from them.** What we certify is in
+`Challenge.lean`, and whoever wants to trust the protocols reads that ([`TRUST.md`](../TRUST.md)) and none of the layers. The
+texts here are shorter, and a proof links them to today's protocols.
 
 **State: the gate below is passed.** What is left is listed at the end.
 
+**To read one proof from top to bottom,** start with the certified theorem and go down:
+
+1. `Slots/Certified.lean` proves the certified statement from what the engine keeps.
+2. `Slots/TodayRunCorrect.lean` says what the engine keeps, because the claims on paper hold for its runs ([`TODAY.md`](TODAY.md)).
+3. `Combined/Today.lean` is Goldilocks on paper, a page of rules and its claims. `Paper/` is the simplest version of it.
+4. `Check/All.lean` lists the claims of all levels with their proofs.
+
+For ePBS the same files are `Slots/EpbsCorrect.lean` and `Combined/TodayEpbs.lean`. To change a rule of today's protocols, follow
+[`docs/change-a-rule.md`](../docs/change-a-rule.md).
+
 ## On main
 
-**The layers block nobody.** They are a Lake package of their own, which depends on the library one directory up. `lake
-build`, `lake test` and `scripts/check.sh` do not build them, and no module outside imports them. A change of the library
-does not have to repair them.
+**The certified theorems stand on the layers.** `Solution` imports them, and inside `ConsensusLean` nothing does. The tests
+may import them. A change of the library that breaks a layer module can break the certified proofs, so the same change
+repairs it.
 
-A job checks them against main every night (`.github/workflows/layers.yml`). If they broke, it opens one issue, or updates
-it, and it closes the issue when they pass again. Whoever maintains the layers repairs them. To check them by hand, run
-`layers/check.sh`: exit code 0 is a pass, 1 means that the layers are broken, and 2 that the check could not run.
-
-**Until the issue is closed, do not rely on a text here that describes today's protocols.** The issue names the last commit
-on which the link was proved, if one is known.
+`scripts/check.sh` builds every layer module, also those that no certified proof uses, such as Simplex and the longest
+chain. It checks their import rules and that every declaration uses only the three standard axioms. CI runs it on every pull
+request and every push to main. `lake build` alone builds only the library and does not show that a layer broke: build
+`ConsensusLeanLayers` too, or run `scripts/check-changed.sh`.
 
 ## Two layers
 
@@ -49,7 +58,7 @@ duties have fixed times, and neither Simplex nor the longest chain fits it.
   of a generic definition for one of them, or by an exception.
 - A change of a claim of any of the three is a change of a statement: read it back against the protocol before it lands.
 - `layers/imports.py` checks that the problem layer imports nothing else of the project, and that Simplex and the longest
-  chain import only the problem layer. `layers/check.sh` builds all three.
+  chain import only the problem layer. `scripts/check.sh` runs it and builds all three.
 - What the checks cannot see: a new guarantee in the problem layer that only Goldilocks claims, or an edit of the check itself.
   Both are visible in the diff, and a reviewer has to ask for the other two.
 
@@ -120,8 +129,7 @@ today's certified statement.
 **The gate is passed.** `Combined/Today`, its two runs (`allAct`, `limitsAct`) and recovery are proved. The step
 from the engine shows that the level leaves none of today's rules out: every clean run of today's engine, with optimistic
 confirmation or without it, gives a run of the level (`engineRunsWith`, `NodesRun`, and together `Check/TodayEngine`). A
-run is clean if no signature is forged, no two blocks share a hash, and the quorums are the stock ones (`Clean`). With
-optimistic confirmation each committee also needs two members.
+run is clean if no signature is forged, no two blocks share a hash, and the quorums are the stock ones (`Clean`).
 
 Weights are a level of their own (`Combined/TodayWeights`), with the same weights at all nodes for each slot. Optimistic
 confirmation is one too (`layers/OPTIMISTIC.md`). A node there writes optimistic locks at any moment, as today. The claims of
@@ -135,11 +143,12 @@ healthy run of today's engine this moment comes in time, so the engine recovers 
 
 In this order:
 
-1. What is left of the certified statement (`layers/CERTIFIED.md`): committees of a single member with optimistic
-   confirmation on, and runs with a forged signature. For clean runs, the sleepy, the outage and the healthy situation are
-   done for all ledgers, with a latency 3 delays longer than certified (`engineComplete`), and so is what the levels say
-   whatever the network does (`engineAlways`).
-2. The same for ePBS (`layers/CERTIFIED-EPBS.md`), with the same 3 delays (`engineSleepyCorrect`, `engineHealthyCorrect`,
+1. What is left of the certified statement (`layers/CERTIFIED.md`): runs with a forged signature, and what it says about
+   messages and keys. For clean runs, the sleepy, the outage and the healthy situation are done for all ledgers at the
+   certified numbers (`engineComplete`), and so is what the levels say whatever the network does (`engineAlways`).
+2. The same for ePBS (`layers/CERTIFIED-EPBS.md`), also at the certified numbers (`engineSleepyCorrect`, `engineHealthyCorrect`,
    `engineAlways`).
 3. Changing validator sets. The certified statements about them need nearly all of today's proofs, so the layers cannot
-   replace these before they cover them too.
+   replace these before they cover them too. They do for the sleepy and
+   the healthy part, for Goldilocks (`GoldilocksChanging`) and for ePBS (`EpbsChanging`). With what the library
+   says about every run (`AlwaysCorrect`) they give both certified theorems word for word (`Slots/CertifiedDynamic`).

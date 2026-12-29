@@ -1,19 +1,26 @@
 module
-public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.FGLine
-public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.State
+public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.RegimePremises
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.LineViability
+import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.HeldAgree
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.StoreFacts
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.AttReleasedBefore
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.CallStore
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Healing
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.ProposalReady
+import ConsensusLean.Lemmas.Model.Laws
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Chains
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Healing.Reset.ReportPair
-import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Window
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Certificates
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Cache
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Invariants
+public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.State
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FGProjection.ProposalReady
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Window
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Client
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Client
 import ConsensusLean.ProtocolBlocks.Lemmas.Common.Order
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.ProposerTally
-import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
-import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Chains
-import ConsensusLean.Lemmas.Model.Laws
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.CallLogFold
 
 public section
@@ -210,19 +217,6 @@ theorem proposal_parent_logged {i : Nat} {B : Beacon (Fintype.card V)} (hB : Pro
   · rw [hfg, hd]
     exact hpay
 
-private theorem onChain_erase_store {sp : Goldilocks.AC.ACParams}
-    {st : Store sp.toParams (epbsAC sp).Payload} {Pr : Beacon sp.n} {row}
-    (hPr : Pr ∈ st.tree) (hrow : st.OnChain (eraseBlock Pr) row) : st.OnChain Pr row := by
-  obtain ⟨X, hX, hanc, ha⟩ := hrow
-  by_cases he : X = eraseBlock Pr
-  · subst X
-    exact ⟨Pr, hPr, .refl, ha⟩
-  · have hh := (Anc.mem hanc he).2
-    change st.blocks Pr.root = some (eraseBlock Pr) at hh
-    change st.blocks Pr.root = some Pr at hPr
-    rw [hPr] at hh
-    exact ⟨X, hX, (Option.some.inj hh) ▸ hanc, ha⟩
-
 open Goldilocks in
 /-- An erased head that is not itself the held block carries nothing on its chain: the store
 holds the raw block at that root, so the erased block is not in the tree. -/
@@ -238,137 +232,6 @@ theorem not_onChain_erase_of_ne {sp : Goldilocks.AC.ACParams}
   change st.blocks Pr.root = some Pr at hPr
   rw [hPr] at hmem
   exact hne (Option.some.inj hmem).symm
-
-open Goldilocks in
-/-- **The anchor's height at its own acceptance.** At the proposal's own acceptance event,
-the actual parent `Pr` read by the proposal call carries the bound: the anchor reaches
-`H + 2` if `Pr` already has it, or if `Pr` is at `H + 1`, its entry is a full FG timeout
-old, and a quorum of rows for that entry was processed at earlier events. -/
-theorem anchor_height_of_parent_rows {i : Nat} {B : Beacon (Fintype.card V)} (H : Nat)
-    (hB : Proposed ep r i B) (hpos : 0 < B.slot)
-    (ha : AcceptAt r (r.2.key B.proposer) i B) :
-    let y := r.2.key B.proposer
-    ∃ pp Pr, B.parent = some Pr.root ∧ Pr ∈ (fgBeforeCall r y i pp).tree ∧
-      let st := fgBeforeCall r y i pp
-      (H + 2 ≤ (st.σ Pr.root).h ∨
-        (H + 1 ≤ (st.σ Pr.root).h ∧ (st.σ Pr.root).ThSlot + ep.timeout ≤ B.slot ∧
-          ∃ S : Finset (Fin (Fintype.card V)),
-            (Family.params (Reads.atCut r y i)).toParams.fg.quorum.On (st.σ Pr.root).chain S ∧
-            ∀ v ∈ S, ∃ (a : FG.Att (Fintype.card V)) (k : Nat), a.val = v ∧
-              a.h = (st.σ Pr.root).h ∧ a.T = (st.σ Pr.root).Th ∧ k < i ∧
-              ProcessAttAt r y k a)) →
-      H + 2 ≤ ((Reads.atCut r y (i + 1)).node.fg.σ B.root).h := by
-  intro y
-  obtain ⟨pp, _, _, _, _, Pr, -, -, -, -, hPr, -, hparent, hpay⟩ := proposal_parent_logged hB hpos
-  refine ⟨pp, Pr, hparent, hPr, ?_⟩
-  intro st hcase
-  let st' := (Reads.atCut r y (i + 1)).node.fg
-  have hsub := (fgBeforeCall_tree_bounds (r := r) y i pp).2
-  apply accepted_height_of_parent_or_rows ha hparent (hsub hPr)
-  rw [ProtocolBlocks.σ_eq_of_mem (reachable_atCut (r := r) y (i + 1))
-    (reachable_fgBeforeCall (r := r) y i pp) (root_injOn st') (fun _ h => h) hsub (hsub hPr) hPr]
-  rcases hcase with hhigh | ⟨hlow, hage, S, hS, hrows⟩
-  · exact Or.inl hhigh
-  refine Or.inr ⟨hlow, hage, S, hS, fun v hv => ?_⟩
-  obtain ⟨a, k, hav, hah, haT, hk, hproc⟩ := hrows v hv
-  refine ⟨a, hav, hah, haT, ?_⟩
-  have hpool := mem_atts_of_processed (p := pp) hk hproc
-  by_cases hon : st.OnChain (eraseBlock Pr) a
-  · right
-    obtain ⟨X, hX, hanc, hX'⟩ := onChain_erase_store hPr hon
-    exact ⟨X, hsub hX, hanc.mono hsub, hX'⟩
-  · left
-    rw [hpay]
-    exact List.mem_filter.mpr ⟨hpool, by
-      simp only [decide_eq_true_eq]; exact ⟨Or.inl ⟨hah, haT⟩, hon⟩⟩
-
-/-- Signed-row service delivers a row to a later call strictly before it, as an
-earlier processing event of the receiver. -/
-theorem served_row_processed {g z : Time} (hnet : NetService r g z) {x y : V} {j i : Nat}
-    {row : Goldilocks.FG.Att (Fintype.card V)}
-    (hx : r.2.point.HonestAt x (evtTime r j)) (hs : SignAt r x j row)
-    (hy : r.2.point.HonestAt y (evtTime r i)) (hi : IsCall r y i) (hiz : evtTime r i ≤ z)
-    (hd : deadline r y i (max (evtTime r j) g) ((ep.fgDelay : Time) * r.1.ΔAC) ≤ evtTime r i) :
-    ∃ k < i, ProcessAttAt r y k row := by
-  obtain ⟨k, hki, hproc, htime⟩ := hnet.signedRow x j row hx hs y i hy hi hiz hd
-  exact ⟨k, lt_of_le_of_ne hki fun h => (h ▸ htime).not_ge hd, hproc⟩
-
-open Goldilocks in
-/-- The finality pair of a client signature names a self-entry ancestor of the signed
-entry, at the pair's height (G0.2 (h)). -/
-theorem fin_pair_entry_of_attest {P : Goldilocks.Params} {ACP : Type} {acp₀ : ACP}
-    {st : Store P ACP} (hr : st.Reachable acp₀) {Λ Λ' : FG.Record} {k : Fin P.n}
-    {src : NodeBlock P ACP} {a : FG.Att P.n} (hatt : st.attest Λ k src = some (a, Λ'))
-    {h T : Nat} (hfin : a.fin = some (h, T)) :
-    ∃ J ∈ st.tree, ∃ E ∈ st.tree, E.root = a.T ∧ (st.σ E.root).h = a.h ∧ st.Anc J E ∧
-      J.root = T ∧ (st.σ J.root).h = h ∧ (st.σ J.root).Th = J.root := by
-  obtain ⟨E, hE, hEr, hET⟩ := ProtocolBlocks.source_entry hr src
-  unfold Store.attest at hatt
-  obtain ⟨-, -, hah, haT, hfp, -⟩ := FG.Record.createAtt_some hatt
-  rw [← hEr] at hfp hah haT
-  rw [hfin] at hfp
-  obtain ⟨hlt, -, he⟩ := FG.Record.finalityPair_eq_some.1 hfp.symm
-  obtain ⟨rfl, rfl⟩ := Prod.mk.inj he
-  obtain ⟨Z, hZ, hZE, hZr, hZh, hZT⟩ := ProtocolBlocks.chain_justification_entry hr hE (by omega)
-  exact ⟨Z, hZ, E, hE, by rw [haT, hET], hah.symm, hZE, hZr, hZh, hZT⟩
-
-section Entries
-
-open Goldilocks
-
-variable {P : Goldilocks.Params} {ACP : Type} {acp₀ : ACP} {st : Store P ACP}
-
-/-- Two comparable self-entries of one height are the same block. -/
-theorem self_entry_eq_of_anc (hr : st.Reachable acp₀) {E J : NodeBlock P ACP}
-    (hE : E ∈ st.tree) (hJ : J ∈ st.tree) (hEs : (st.σ E.root).Th = E.root)
-    (hJs : (st.σ J.root).Th = J.root) (hh : (st.σ E.root).h = (st.σ J.root).h)
-    (hc : st.Anc E J ∨ st.Anc J E) : E = J := by
-  have hinj := (Store.accepted_tree P ACP acp₀ st hr).2.1.1
-  rcases hc with h | h
-  · have hT := Healing.Th_eq_of_anc hr h hh.symm
-    exact hinj hE hJ (by rw [← hEs, ← hJs, hT])
-  · have hT := Healing.Th_eq_of_anc hr h hh
-    exact hinj hE hJ (by rw [← hEs, ← hJs, hT])
-
-set_option linter.unusedVariables false in
-/-- A self-entry below a block comparable with `W` is the entry of its height on `W`'s line,
-when that height is at most `W`'s and `W`'s line has a self-entry `E` there. -/
-theorem entry_eq_of_below_comparable (hr : st.Reachable acp₀) {E J X W : NodeBlock P ACP}
-    (hE : E ∈ st.tree) (hJ : J ∈ st.tree) (hW : W ∈ st.tree)
-    (hEW : st.Anc E W) (hJX : st.Anc J X)
-    (hEs : (st.σ E.root).Th = E.root) (hJs : (st.σ J.root).Th = J.root)
-    (hh : (st.σ J.root).h = (st.σ E.root).h) (hc : st.Anc X W ∨ st.Anc W X) : J = E := by
-  have hcoh := (Store.accepted_tree P ACP acp₀ st hr).2.1
-  exact self_entry_eq_of_anc hr hJ hE hJs hEs hh (hc.elim
-    (fun h => Anc.total hcoh (hJX.trans h) hEW) fun h => Anc.total hcoh hJX (hEW.trans h))
-
-end Entries
-
-open Goldilocks in
-/-- A store before a call of an event is contained, with the same chain states, in every
-later event cut. -/
-theorem fgBeforeCall_sub_atCut {y : V} {k q c : Nat} (hkc : k < c) :
-    (fgBeforeCall r y k q).tree ⊆ (Reads.atCut r y c).node.fg.tree ∧
-    ∀ X ∈ (fgBeforeCall r y k q).tree,
-      (Reads.atCut r y c).node.fg.σ X.root = (fgBeforeCall r y k q).σ X.root := by
-  have hsub : (fgBeforeCall r y k q).tree ⊆ (Reads.atCut r y c).node.fg.tree := fun X hX =>
-    held_atCut_mono (r := r) y hkc ((fgBeforeCall_tree_bounds (r := r) y k q).2 hX)
-  refine ⟨hsub, fun X hX => ?_⟩
-  exact (ProtocolBlocks.σ_eq_of_mem (reachable_fgBeforeCall (r := r) y k q)
-    (reachable_atCut (r := r) y c) (root_injOn _) hsub (fun _ h => h) hX (hsub hX)).symm
-
-open Goldilocks in
-/-- A logged signature names a self-entry of the signer's store before the attempt, at the
-signed height. -/
-theorem signAt_self_entry {x : V} {k : Nat} {a : FG.Att (Fintype.card V)} (hs : SignAt r x k a) :
-    ∃ q X, X ∈ (fgBeforeCall r x k q).tree ∧ X.root = a.T ∧
-      ((fgBeforeCall r x k q).σ X.root).h = a.h ∧
-      ((fgBeforeCall r x k q).σ X.root).Th = X.root := by
-  obtain ⟨q, Φ, E, -, -, -, hah, haT⟩ := signAt_report hs
-  obtain ⟨X, hX, hXr, hXs⟩ := ProtocolBlocks.source_entry (reachable_fgBeforeCall (r := r) x k q) E
-  refine ⟨q, X, hX, ?_, ?_, hXs⟩
-  · rw [haT, ← hXr, hXs]
-  · rw [hah, ← hXr]
 
 open Goldilocks in
 /-- A logged signature is the client's answer on the store before its attempt. -/
@@ -387,186 +250,5 @@ theorem signAt_attest {x : V} {k : Nat} {a : FG.Att (Fintype.card V)} (hs : Sign
     simp only [Option.map_some] at hans
     obtain rfl := Option.some.inj hans
     exact ⟨q, by have := (List.getElem?_eq_some_iff.mp he).1; omega, E, Λ', hx⟩
-
-open Goldilocks in
-/-- The finality pair of a logged signature names a self-entry below the signed entry, in the
-signer's store before the attempt. -/
-theorem signAt_fin_entry {x : V} {k : Nat} {a : FG.Att (Fintype.card V)}
-    (hs : SignAt r x k a)
-    {h T : Nat} (hfin : a.fin = some (h, T)) :
-    ∃ q, ∃ J ∈ (fgBeforeCall r x k q).tree, ∃ X ∈ (fgBeforeCall r x k q).tree,
-      X.root = a.T ∧ ((fgBeforeCall r x k q).σ X.root).h = a.h ∧
-      (fgBeforeCall r x k q).Anc J X ∧ J.root = T ∧
-      ((fgBeforeCall r x k q).σ J.root).h = h ∧ ((fgBeforeCall r x k q).σ J.root).Th = J.root := by
-  obtain ⟨q, -, B, Λ', hatt⟩ := signAt_attest hs
-  exact ⟨q, fin_pair_entry_of_attest (reachable_fgBeforeCall (r := r) x k q) hatt hfin⟩
-
-open Goldilocks in
-/-- Under the high-target cover, the target of an honest signature above `H` is comparable with `Q`
-in every later cut of the signer that holds both. -/
-private theorem signAt_target_comparable {H : Nat} {Q : Beacon (Fintype.card V)} {K : Nat}
-    {cut : Time} (hT : HonestTargetsOnLineBefore r cut H Q K) {x : V} {k c' : Nat}
-    (hx : r.2.point.HonestAt x (max cut (evtTime r k))) (hkK : k < K)
-    {a : FG.Att (Fintype.card V)} (hs : SignAt r x k a) (hah : H < a.h)
-    (hc' : c' ≤ r.2.events.length) {X : Beacon (Fintype.card V)}
-    (hX : X ∈ (Reads.atCut r x c').node.fg.tree) (hXr : X.root = a.T)
-    (hQ : Q ∈ (Reads.atCut r x c').node.fg.tree) :
-    (Reads.atCut r x c').node.fg.Anc X Q ∨ (Reads.atCut r x c').node.fg.Anc Q X := by
-  obtain ⟨t, o, hsend, hrel, hmsg⟩ := signAt_released hs
-  have ht : evtTime r k = t := by
-    rcases hsend with he | ⟨_, he⟩ <;> exact evtTime_of_getElem he
-  exact honestTargetsOnLineBefore_iff.mp hT k hkK x t o hsend hrel (ht ▸ hx) a hmsg hah
-    x c' hc' X hX hXr Q hQ rfl
-
-open Goldilocks in
-/-- A signature above `H` whose finality pair is at height `h` names, in that pair, the entry `E` of
-height `h` on the carrier's line, read in a later cut of the signer that holds `E ⪯ Q`. The signer
-was honest when it signed and at `cut`. -/
-theorem fin_pair_on_line {H : Nat} {Q : Beacon (Fintype.card V)} {K : Nat}
-    {cut : Time} (hT : HonestTargetsOnLineBefore r cut H Q K) {x : V} {k c' : Nat}
-    (hx : r.2.point.HonestAt x (max cut (evtTime r k))) (hkK : k < K) (hkc : k < c')
-    (hc' : c' ≤ r.2.events.length)
-    {a : FG.Att (Fintype.card V)} (hs : SignAt r x k a) (hah : H < a.h) {h T : Nat}
-    (hfin : a.fin = some (h, T)) {E : Beacon (Fintype.card V)}
-    (hQ : Q ∈ (Reads.atCut r x c').node.fg.tree) (hE : E ∈ (Reads.atCut r x c').node.fg.tree)
-    (hEQ : (Reads.atCut r x c').node.fg.Anc E Q)
-    (hEs : ((Reads.atCut r x c').node.fg.σ E.root).Th = E.root)
-    (hEh : ((Reads.atCut r x c').node.fg.σ E.root).h = h) : T = E.root := by
-  let st := (Reads.atCut r x c').node.fg
-  have hr := reachable_atCut (r := r) x c'
-  obtain ⟨q, J, hJ, X, hX, hXr, -, hJX, hJr, hJh, hJs⟩ := signAt_fin_entry hs hfin
-  obtain ⟨hsub, hσ⟩ := fgBeforeCall_sub_atCut (r := r) (y := x) (q := q) hkc
-  have hJh' : (st.σ J.root).h = (st.σ E.root).h :=
-    ((congrArg FG.ChainState.h (hσ J hJ)).trans hJh).trans hEh.symm
-  have hJs' : (st.σ J.root).Th = J.root := (congrArg FG.ChainState.Th (hσ J hJ)).trans hJs
-  have hc := signAt_target_comparable hT hx hkK hs hah hc' (hsub hX) hXr hQ
-  have heq := entry_eq_of_below_comparable hr hE (hsub hJ) hQ hEQ (hJX.mono hsub) hEs hJs'
-    hJh' hc
-  rw [← hJr, heq]
-
-open Goldilocks in
-/-- **Honest records above the reset lie on the carrier's line.** Under the high-target cover,
-an honest node's record at a cut `c` has its targets, timeouts and locks at a height
-`h` above `H` naming the entry `E` of height `h` on the line of `Q`, measured in a later cut
-of the same node that holds `E ⪯ Q`. The node was honest at `cut` and at each event before `c`. -/
-theorem record_on_line {H : Nat} {Q : Beacon (Fintype.card V)} {K : Nat} {cut : Time}
-    (hT : HonestTargetsOnLineBefore r cut H Q K) {x : V} {c c' : Nat}
-    (hx : ∀ k < c, r.2.point.HonestAt x (max cut (evtTime r k))) (hcc : c ≤ c')
-    (hc' : c' ≤ r.2.events.length) (hcK : c ≤ K)
-    {E : Beacon (Fintype.card V)}
-    (hQ : Q ∈ (Reads.atCut r x c').node.fg.tree) (hE : E ∈ (Reads.atCut r x c').node.fg.tree)
-    (hEQ : (Reads.atCut r x c').node.fg.Anc E Q)
-    (hEs : ((Reads.atCut r x c').node.fg.σ E.root).Th = E.root)
-    (hH : H < ((Reads.atCut r x c').node.fg.σ E.root).h) :
-    let Λ := (Reads.atCut r x c).node.record
-    let h := ((Reads.atCut r x c').node.fg.σ E.root).h
-    (∀ T, (Λ.target h = some T ∨ T ∈ Λ.timeout h) → T = E.root) ∧
-      ∀ T, Λ.lock h = some T → T = E.root := by
-  intro Λ h
-  let st := (Reads.atCut r x c').node.fg
-  have hr := reachable_atCut (r := r) x c'
-  have cover {k a} (hk : k < c) (hs : SignAt r x k a) (hah : H < a.h) {X}
-      (hX : X ∈ st.tree) (hXr : X.root = a.T) : st.Anc X Q ∨ st.Anc Q X :=
-    signAt_target_comparable hT (hx k hk) (by omega) hs hah hc' hX hXr hQ
-  obtain ⟨hent, hlock⟩ := record_provenance (r := r) x c
-  refine ⟨fun T hTr => ?_, fun T hTr => ?_⟩
-  · obtain ⟨k, hk, a, hs, hah, haT⟩ := hent h T hTr
-    obtain ⟨q, X, hX, hXr, hXh, hXs⟩ := signAt_self_entry hs
-    obtain ⟨hsub, hσ⟩ := fgBeforeCall_sub_atCut (r := r) (y := x) (q := q) (lt_of_lt_of_le hk hcc)
-    have hXst := hsub hX
-    have hXh' : (st.σ X.root).h = a.h := (congrArg FG.ChainState.h (hσ X hX)).trans hXh
-    have hXs' : (st.σ X.root).Th = X.root := (congrArg FG.ChainState.Th (hσ X hX)).trans hXs
-    have heq := entry_eq_of_below_comparable hr hE hXst hQ hEQ .refl hEs hXs' (hXh'.trans hah)
-      (cover hk hs (hah ▸ hH) hXst hXr)
-    rw [← haT, ← hXr, heq]
-  · obtain ⟨k, hk, a, hs, hfin, hlt⟩ := hlock h T hTr
-    exact fin_pair_on_line hT (hx k hk) (by omega) (hk.trans_le hcc) hc' hs (hH.trans hlt) hfin
-      hQ hE hEQ hEs rfl
-
-open Goldilocks in
-/-- **Normalization of a high signature on the carrier's line.** A signature above `H` by a
-node honest when it signs and at `cut`, whose target is the entry `E`, held with `E ⪯ Q` at any
-later cut `c'` of the signer, is a target vote by
-the signer's key, and when that entry's previous height is justified above `H` it carries
-the finality pair `(hj, J)`. -/
-theorem signAt_normal {H : Nat} {Q : Beacon (Fintype.card V)} {K : Nat}
-    (hv : (epbsSystem ep V).Valid r) {cut : Time}
-    (hT : HonestTargetsOnLineBefore r cut H Q K) {x : V} {k : Nat}
-    (hx : r.2.point.HonestAt x (max cut (evtTime r k))) {a : FG.Att (Fintype.card V)}
-    (hs : SignAt r x k a) (hkK : k ≤ K)
-    {c' : Nat} (hkc : k < c') (hc' : c' ≤ r.2.events.length) {E : Beacon (Fintype.card V)}
-    (hQ : Q ∈ (Reads.atCut r x c').node.fg.tree)
-    (hE : E ∈ (Reads.atCut r x c').node.fg.tree)
-    (hEQ : (Reads.atCut r x c').node.fg.Anc E Q) (hEr : E.root = a.T)
-    (hH : H < a.h) :
-    let σe := (Reads.atCut r x c').node.fg.σ E.root
-    a.val = (Reads.atCut r x k).key ∧ a.timeout = false ∧
-      (σe.previousHeightJustified → H < σe.hj → a.fin = some (σe.hj, σe.J)) := by
-  intro σe
-  let st := (Reads.atCut r x c').node.fg
-  have hr := reachable_atCut (r := r) x c'
-  obtain ⟨q, -, B, Λ', hatt⟩ := signAt_attest hs
-  obtain ⟨hsub, hσ⟩ := fgBeforeCall_sub_atCut (r := r) (y := x) (q := q) hkc
-  have hfr := reachable_fgBeforeCall (r := r) x k q
-  obtain ⟨X, hX, hXr, hXs⟩ := ProtocolBlocks.source_entry hfr B
-  have hatt' := hatt
-  unfold Store.attest at hatt'
-  rw [← hXr] at hatt'
-  obtain ⟨hval, -, hah, haT, hfp, -, hne, -, htimeout⟩ := FG.Record.createAtt_some hatt'
-  have hXE : X = E := by
-    have hinj := (Store.accepted_tree _ _ _ st hr).2.1.1
-    refine hinj (hsub hX) hE ?_
-    rw [hEr, haT, hXs]
-  subst hXE
-  have hσX := hσ X hX
-  have hXs' : (st.σ X.root).Th = X.root := (congrArg FG.ChainState.Th hσX).trans hXs
-  have hah' : a.h = (st.σ X.root).h := hah.trans (congrArg FG.ChainState.h hσX).symm
-  have hon := fun {E'} (hE' : E' ∈ st.tree) (hE'Q : st.Anc E' Q)
-      (hE's : (st.σ E'.root).Th = E'.root) (hHE' : H < (st.σ E'.root).h) =>
-    record_on_line hT (fun l hl hf => hx (r.2.faultyAt_mono (max_le_max le_rfl
-      (((Model.sysOf_laws epbsSchema (epbsFamily ep) V).trace r hv).cutTime_mono (l + 1) (k + 1)
-        (by omega) (hkc.trans_le hc'))) hf)) hkc.le hc' hkK hQ hE' hE'Q hE's hHE'
-  refine ⟨hval, ?_, fun hb hhj => ?_⟩
-  · rw [← Bool.not_eq_true]
-    intro hto
-    have hnone : (Reads.atCut r x k).node.record.target a.h ≠ none := by
-      intro hn; exact absurd (htimeout.mpr hn) (by simp [hto])
-    obtain ⟨T', hT'⟩ := Option.ne_none_iff_exists'.mp hnone
-    have := (hon (hsub hX) hEQ hXs' (hah' ▸ hH)).1 T' (Or.inl (by rw [← hah']; exact hT'))
-    exact hne (by rw [hT', this, haT, hXs])
-  · -- the justified predecessor
-    have hhj' : 1 ≤ ((fgBeforeCall r x k q).σ X.root).hj := by
-      have : ((fgBeforeCall r x k q).σ X.root).hj = σe.hj := by rw [← hσX]
-      omega
-    obtain ⟨Z, hZ, hZX, hZr, hZh, hZs⟩ :=
-      ProtocolBlocks.chain_justification_entry hfr hX hhj'
-    have hσZ := hσ Z hZ
-    have hZst := hsub hZ
-    have hZQ : st.Anc Z Q := (hZX.mono hsub).trans hEQ
-    have hZs' : (st.σ Z.root).Th = Z.root := (congrArg FG.ChainState.Th hσZ).trans hZs
-    have hZh' : (st.σ Z.root).h = σe.hj := by
-      rw [show (st.σ Z.root).h = ((fgBeforeCall r x k q).σ Z.root).h from
-        congrArg FG.ChainState.h hσZ, hZh]
-      exact congrArg FG.ChainState.hj hσX.symm
-    obtain ⟨htgt, hlk⟩ := hon hZst hZQ hZs' (hZh' ▸ hhj)
-    rw [hZh'] at htgt hlk
-    have hJ : σe.J = Z.root := (congrArg FG.ChainState.J hσX).trans hZr.symm
-    have hpermit : (Reads.atCut r x k).node.record.permits σe.hj σe.J := by
-      refine ⟨?_, ?_, ?_⟩
-      · cases ht : (Reads.atCut r x k).node.record.target σe.hj with
-        | none => exact Or.inl rfl
-        | some T => exact Or.inr (by rw [htgt T (Or.inl ht), hJ])
-      · rw [Finset.eq_empty_iff_forall_notMem]
-        intro T hTm
-        have hTZ := htgt T (Or.inr hTm)
-        obtain ⟨k', hk', a', -, -, -, T', hT', hT'ne⟩ :=
-          record_timeout_provenance (r := r) x k hTm
-        have hT'' := record_target_mono (r := r) x hk'.le hT'
-        exact hT'ne ((htgt T' (Or.inl hT'')).trans hTZ.symm)
-      · cases hl : (Reads.atCut r x k).node.record.lock σe.hj with
-        | none => exact Or.inl rfl
-        | some T => exact Or.inr (by rw [hlk T hl, hJ])
-    rw [hfp, ← hσX]
-    exact FG.Record.finalityPair_eq_some.2 ⟨(hr.entry_facts hE hXs').2 hb, hpermit, rfl⟩
 
 end Consensus.EpbsGoldilocks

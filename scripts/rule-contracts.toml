@@ -17,7 +17,7 @@ lemmas = ["Consensus.Goldilocks.AC.acProposal_state", "Consensus.Goldilocks.AC.a
  "Consensus.Goldilocks.AC.acProposal_mayVote", "Consensus.Goldilocks.AC.acProposal_pool",
  "Consensus.Goldilocks.AC.acProposal_voteStamp", "Consensus.Goldilocks.AC.acProposal_vote_fields",
  "Consensus.Goldilocks.AC.acProposal_latestConfirmed", "Consensus.Goldilocks.AC.acProposal_joined_post"]
-users = ["Lemmas/Healing/AC/ProposalCore.lean"]
+users = []
 
 [rules.acOnBlock]
 name = "Consensus.Goldilocks.AC.acOnBlock"
@@ -43,7 +43,7 @@ spec = "Spec/AC/Actions.lean"
 contract = "Lemmas/AC/Contract/Actions"
 owners = ["Lemmas/AC/HandlerFields.lean"]
 lemmas = ["Consensus.Goldilocks.AC.acToFG_state", "Consensus.Goldilocks.AC.acToFG_result"]
-users = ["Lemmas/Healing/Outcome/Supplier.lean"]
+users = []
 
 [rules."Node.acProposal"]
 name = "Consensus.Goldilocks.Node.acProposal"

@@ -448,56 +448,11 @@ def calendarCalls (cs : List (Cut A)) : List Bool :=
       | _ => none
     | .fg _ => none
 
-/-- Membership identifies an actual calendar-relevant AC label. -/
-theorem calendarCalls_mem (cs : List (Cut A)) (due : Bool) :
-    due ∈ calendarCalls cs ↔ ∃ ℓ : ACLabel A,
-      .ac ℓ ∈ cs ∧ ℓ.call = (if due then .toFG else .tick) := by
-  rw [calendarCalls, List.mem_filterMap]
-  constructor
-  · rintro ⟨c, hc, he⟩
-    cases c with
-    | fg ℓ => cases he
-    | ac ℓ =>
-      refine ⟨ℓ, hc, ?_⟩
-      cases h : ℓ.call <;> simp only [h] at he <;> cases he <;> rfl
-  · rintro ⟨ℓ, hc, hℓ⟩
-    refine ⟨.ac ℓ, hc, ?_⟩
-    dsimp only
-    cases due <;> simp only [Bool.false_eq_true, ite_false, ite_true] at hℓ <;> rw [hℓ]
-
 /-- A tick group has exactly one AC tick, followed by one source update iff it is due.
 Admission and recursive receipt cuts may occur elsewhere in the whole engine-event group. -/
 def TickCalendar (labels : RunTrace.EventLabels A) : Prop :=
   ∀ y j t x due, calendarCalls (labels y j t (.tick x due)) =
     [false] ++ if due then [true] else []
-
-theorem tickCalendar_iff (labels : RunTrace.EventLabels A) : TickCalendar labels ↔
-    ∀ y j t x due, calendarCalls (labels y j t (.tick x due)) =
-      [false] ++ if due then [true] else [] := by
-  exact Iff.rfl
-
-/-- Stock tick handlers have precisely the calendar calls of their due flag. -/
-theorem stock_tickCalendar : TickCalendar (tr.stockLabels proposer dg) := by
-  intro y j t x due
-  obtain ⟨ℓ, pc, uc, hℓ, hcs, hpc, huc⟩ :=
-    tick_order proposer dg y (tr.state y j) t x due
-  change calendarCalls (onTick proposer dg y (tr.state y j) t x due).2 = _
-  rw [hcs]
-  have hp : calendarCalls pc = [] := by
-    rcases hpc with ⟨-, rfl⟩ | ⟨-, ℓp, hℓp, hpc⟩
-    · rfl
-    · rcases hpc with rfl | ⟨B, -, -, rfl | ⟨ℓb, hℓb, rfl⟩⟩ <;>
-        simp [calendarCalls, *]
-  have hu : calendarCalls uc = if due then [true] else [] := by
-    cases due <;> simp only [Bool.false_eq_true, ite_false, ite_true] at huc ⊢
-    · subst huc; rfl
-    · obtain ⟨ℓu, hℓu, huc⟩ := huc
-      rcases huc with rfl | ⟨C, rfl⟩ | ⟨C, a, rfl⟩ <;>
-        simp [calendarCalls, hℓu]
-  change calendarCalls (Cut.ac ℓ :: (pc ++ uc)) = _
-  simp only [calendarCalls, List.filterMap_cons, List.filterMap_append, hℓ] at hp hu ⊢
-  rw [hp, hu]
-  rfl
 
 /-- A cut of a supplied event is located by its local offset, independently of its handler. -/
 theorem call_in_groupWith {law : OnBlockLaw P A.Payload} {labels : RunTrace.EventLabels A}
@@ -511,40 +466,6 @@ theorem call_in_groupWith {law : OnBlockLaw P A.Payload} {labels : RunTrace.Even
   have hl := (hg.2.1 (i - j) (by omega)).2.2.2.2
   rw [Nat.add_sub_cancel' hji, hc.2] at hl
   rw [List.getElem?_eq_getElem (by omega), Option.some.inj hl]
-
-/-- The supplied label at an offset is the trace call at that offset. -/
-theorem group_cutWith {labels : RunTrace.EventLabels A} {y : Fin P.n} {j : Nat}
-    {t : Time} {e : Event A} (hg : tr.GroupAtWith labels y j t e)
-    {k : Nat} {c : Cut A} (hk : (labels y j t e)[k]? = some c) :
-    tr.CallAt y (j + k) c ∧ tr.time (j + k) = t := by
-  obtain ⟨hk', hc⟩ := List.getElem?_eq_some_iff.1 hk
-  obtain ⟨hn, ht, -, -, hl⟩ := hg.2.1 k hk'
-  exact ⟨⟨hn, hl.trans (congrArg some hc)⟩, ht⟩
-
-/-- Accepted-block adjacency depends on event pairing, not on stock handler offsets. -/
-theorem accept_nextWith {law : OnBlockLaw P A.Payload} {labels : RunTrace.EventLabels A}
-    {ownOrigin : Fin P.n → Nat → A.Blk → Prop}
-    (hp : EventPairing labels) (h : Node.LocalRunWith law labels proposer dg H sg tr ini ownOrigin)
-    {y : Fin P.n} (hy : y ∈ H) {i : Nat} {B : A.Blk}
-    (hc : tr.CallAt y i (.fg (.block B true))) :
-    ∃ ℓ : ACLabel A, tr.CallAt y (i + 1) (.ac ℓ) ∧ ℓ.call = .block B ∧
-      tr.time (i + 1) = tr.time i := by
-  obtain ⟨j, e, k, hg, rfl, hk⟩ := call_in_groupWith h hy hc
-  obtain ⟨ℓ, hk', hb⟩ := hp.accept_next y j _ e k B hk
-  obtain ⟨hc', ht⟩ := group_cutWith hg hk'
-  exact ⟨ℓ, hc', hb, ht⟩
-
-/-- Every AC block notification has the immediately preceding accepted-block cut. -/
-theorem acBlock_prevWith {law : OnBlockLaw P A.Payload} {labels : RunTrace.EventLabels A}
-    {ownOrigin : Fin P.n → Nat → A.Blk → Prop}
-    (hp : EventPairing labels) (h : Node.LocalRunWith law labels proposer dg H sg tr ini ownOrigin)
-    {y : Fin P.n} (hy : y ∈ H) {i : Nat} {ℓ : ACLabel A} {B : A.Blk}
-    (hc : tr.CallAt y i (.ac ℓ)) (hb : ℓ.call = .block B) :
-    ∃ i', i = i' + 1 ∧ tr.CallAt y i' (.fg (.block B true)) ∧ tr.time i' = tr.time i := by
-  obtain ⟨j, e, k, hg, rfl, hk⟩ := call_in_groupWith h hy hc
-  obtain ⟨k', rfl, hk'⟩ := hp.block_prev y j _ e k ℓ B hk hb
-  obtain ⟨hc', ht⟩ := group_cutWith hg hk'
-  exact ⟨j + k', rfl, hc', ht⟩
 
 /-- A cut of an honest node is the cut of its group's handler at its offset. -/
 theorem call_in_group (h : Node.LocalRun proposer dg H sg tr ini) {y : Fin P.n} (hy : y ∈ H)
@@ -609,19 +530,6 @@ def AttestSources (H : Set (Fin P.n)) (tr : RunTrace A) : Prop :=
     ∃ j', j = j' + 1 ∧ ∃ ℓ : ACLabel A, tr.CallAt y j' (.ac ℓ) ∧ ℓ.call = .toFG ∧
       tr.time j' = tr.time j ∧ (A.toFG (tr.state y j').ac ℓ.frame (tr.time j')).2 = some C ∧
       (tr.state y j).fg = (tr.state y j').fg
-
-/-- Stock handler execution supplies the actual-cut signing source. -/
-theorem stock_attestSources (h : Node.LocalRun proposer dg H sg tr ini) :
-    AttestSources H tr :=
-  fun _ hy _ _ _ hc => attest_source h hy hc
-
-/-- An abstract run obtains signing provenance from its actual-cut supplier. -/
-theorem attest_sourceWith (hs : AttestSources H tr) {y : Fin P.n} (hy : y ∈ H)
-    {j : Nat} {C : A.Blk} {a : FG.Att P.n} (hc : tr.CallAt y j (.fg (.attest C (some a)))) :
-    ∃ j', j = j' + 1 ∧ ∃ ℓ : ACLabel A, tr.CallAt y j' (.ac ℓ) ∧ ℓ.call = .toFG ∧
-      tr.time j' = tr.time j ∧ (A.toFG (tr.state y j').ac ℓ.frame (tr.time j')).2 = some C ∧
-      (tr.state y j).fg = (tr.state y j').fg :=
-  hs y hy j C a hc
 
 /-- **A block call is a delivery, or the own proposal in a tick** at its third cut, after two
 AC cuts, so at the FG state before the tick. -/

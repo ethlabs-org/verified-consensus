@@ -41,14 +41,6 @@ theorem voteK_ncard (hsel : rho.SelValid) (s : Nat) :
   | fixed T => exact fun h => congrArg Finset.card h
   | sized m => exact fun h => h
 
-/-- A positive specified committee size guarantees a nonempty selected committee. -/
-theorem voteK_nonempty (hsel : rho.SelValid) (s : Nat)
-    (hpos : 0 < match (F (pubOf E)).skel.selSpec (voteRole s) with
-      | .fixed T => T.card
-      | .sized m => min m (Fintype.card V)) :
-    ((voteK (rho.sel ∘ voteRole)).committee s).Nonempty :=
-  Set.nonempty_of_ncard_ne_zero ((voteK_ncard rho voteRole hsel s).trans_ne hpos.ne')
-
 /-- A shape with a population-wide poll selector selects every key for poll in a valid run. -/
 theorem selValid_poll (hsel : rho.SelValid)
     (hpoll : (F (pubOf E)).skel.pollSel = .fixed Finset.univ) : rho.sel .poll = Finset.univ := by

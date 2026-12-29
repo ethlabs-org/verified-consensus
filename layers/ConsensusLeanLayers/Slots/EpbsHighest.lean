@@ -1,5 +1,6 @@
 module
 public import ConsensusLeanLayers.Slots.EpbsFinality
+public import ConsensusLeanLayers.Slots.EpbsQuorum
 public import ConsensusLeanLayers.Slots.EpbsRunRecovery
 import ConsensusLeanLayers.Check.EpbsWalk
 import ConsensusLeanLayers.Check.TodayFinalityProof
@@ -91,7 +92,7 @@ end
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] {r : (epbsSystem ep V).Run} [Nonempty V]
 
 /-- **From the count of slot `j` on**, no older fast lock ends in slot `E`. -/
-private theorem later_slots (hc : Clean r) {u : V} {j E k₀ : Nat} (h0 : cut r (4 * (j + 1)) ≤ k₀) (h : Since j E (Reads.atCut r u k₀).node.ac.locks) :
+private theorem later_slots (hc : Faithful r) {u : V} {j E k₀ : Nat} (h0 : cut r (4 * (j + 1)) ≤ k₀) (h : Since j E (Reads.atCut r u k₀).node.ac.locks) :
     ∀ k, k₀ ≤ k → Since j E (Reads.atCut r u k).node.ac.locks ∧ ∀ (i : Nat) e, (eventLog r u k)[i]? = some e → Since j E (e.acPre : State (Fintype.card V)).locks := by
   have hv := hc.exec
   have one : ∀ k, k₀ ≤ k → Since j E (Reads.atCut r u k).node.ac.locks → Since j E (Reads.atCut r u (k + 1)).node.ac.locks ∧ ∀ (i : Nat) e, (eventLog r u k)[i]? = some e → Since j E (e.acPre : State (Fintype.card V)).locks := by
@@ -126,7 +127,7 @@ private theorem later_slots (hc : Clean r) {u : V} {j E k₀ : Nat} (h0 : cut r 
 variable [Ordered r] {c W η : Time}
 
 /-- **A new fast lock of the level is a lock of the node** right after the count, and no older one ends with it. -/
-private theorem count_writes (hc : Clean r) {u : V} {j i : Nat} (hi : r.2.events[i]? = some (Model.Event.tick u (time r (4 * j + 6)))) (haw : ∀ w, time r (4 * j) ≤ w → w ≤ time r (4 * j + 6) → r.1.awake u w = true)
+private theorem count_writes (hc : Faithful r) {u : V} {j i : Nat} (hi : r.2.events[i]? = some (Model.Event.tick u (time r (4 * j + 6)))) (haw : ∀ w, time r (4 * j) ≤ w → w ≤ time r (4 * j + 6) → r.1.awake u w = true)
     {M : Chain.Lock (Spot r)} (hM : M ∈ newly (params r) (limits r u (4 * j + 6)) (committee r c W η) j (fun i _ => (run r c W η).notes u i) (full r c W η u j)) (hf : M.kind = "fast") (hr : (limits r u (4 * j + 6)).root ≤ M.block)
     (hres : ∃ X, (run r c W η).result u j = some X) :
     ∃ T : List EpbsGoldilocks.Lock, (Reads.atCut r u (i + 1)).node.ac.locks = T ∧ (∀ (n : Nat) e, (eventLog r u i)[n + 1]? = some e → (e.acPre : State (Fintype.card V)).locks = T) ∧
@@ -184,10 +185,10 @@ private theorem count_writes (hc : Clean r) {u : V} {j i : Nat} (hi : r.2.events
 /-- A fast lock that ends in slot `E` holds `C`. -/
 private def HeldTo (E : Nat) (C : Spot r) (S : Stock (Spot r)) : Prop := ∃ M ∈ S.older, M.kind = "fast" ∧ M.last = E ∧ C ≤ M.block
 
-private theorem stay (hc : Clean r) {l : Framed.Limits (Spot r)} {C : Spot r} {M M' : Chain.Lock (Spot r)} (hC : C ∈ l.cross) (h : C ≤ M.block) (h' : C ≤ M'.block) : (l.pull M M').kind = M'.kind ∧ C ≤ (l.pull M M').block :=
+private theorem stay (hc : Faithful r) {l : Framed.Limits (Spot r)} {C : Spot r} {M M' : Chain.Lock (Spot r)} (hC : C ∈ l.cross) (h : C ≤ M.block) (h' : C ≤ M'.block) : (l.pull M M').kind = M'.kind ∧ C ≤ (l.pull M M').block :=
   ⟨pull_fast (hC.1.trans h), Today.le_highestUpTo (tree (Reading.tree (sound hc))) (finite_below hc _) h (.inl ⟨hC, h'⟩)⟩
 
-private theorem held_writing (hc : Clean r) {s E : Nat} {C : Spot r} (ws : List (Write V (Spot r))) : ∀ S : Stock (Spot r), HeldTo E C S → (∀ w ∈ ws, C ∈ w.limits.cross) → HeldTo E C (writing r s S ws) := by
+private theorem held_writing (hc : Faithful r) {s E : Nat} {C : Spot r} (ws : List (Write V (Spot r))) : ∀ S : Stock (Spot r), HeldTo E C S → (∀ w ∈ ws, C ∈ w.limits.cross) → HeldTo E C (writing r s S ws) := by
   induction ws with
   | nil => exact fun _ h _ => h
   | cons w ws ih =>
@@ -195,7 +196,7 @@ private theorem held_writing (hc : Clean r) {s E : Nat} {C : Spot r} (ws : List 
     obtain ⟨h4, h5⟩ := stay hc (hw w List.mem_cons_self) h3 h3
     exact ih _ ⟨w.limits.pull M M, ⟨M, hM, rfl⟩, h4.trans h1, h2, h5⟩ fun w' h => hw w' (List.mem_cons_of_mem _ h)
 
-private theorem held_voting (hc : Clean r) {u : V} {s E : Nat} {C : Spot r} {S : Stock (Spot r)} (hu : u ∈ (run r c W η).up s 5) (hC : C ∈ (limits r u (4 * s + 5)).cross) (ht : Tolerated (fun _ A => A.ncard) (committee r c W η) s ((run r c W η).view (uses r c W η) u s) C) (h : HeldTo E C S) :
+private theorem held_voting (hc : Faithful r) {u : V} {s E : Nat} {C : Spot r} {S : Stock (Spot r)} (hu : u ∈ (run r c W η).up s 5) (hC : C ∈ (limits r u (4 * s + 5)).cross) (ht : Tolerated (fun _ A => A.ncard) (committee r c W η) s ((run r c W η).view (uses r c W η) u s) C) (h : HeldTo E C S) :
     HeldTo E C (voting r c W η u s S) := by
   have e : voting r c W η u s S = given (limits r u (4 * s + 5)) (committee r c W η) s ((run r c W η).view (uses r c W η) u s) S := by
     unfold voting
@@ -217,7 +218,7 @@ private theorem cross_wider {K K' : Known (Spot r)} (h1 : K.chains ⊆ K'.chains
 
 omit [Ordered r] in
 /-- A node that has voted during an event did so in one of its calls. -/
-private theorem voted_in (hc : Clean r) {u : V} {k n i : Nat} {e} (he : (eventLog r u k)[i]? = some e) (h0 : (Reads.atCut r u k).node.ac.voted ≠ (n : Int)) (h1 : e.acPre.voted = (n : Int)) :
+private theorem voted_in (hc : Faithful r) {u : V} {k n i : Nat} {e} (he : (eventLog r u k)[i]? = some e) (h0 : (Reads.atCut r u k).node.ac.voted ≠ (n : Int)) (h1 : e.acPre.voted = (n : Int)) :
     ∃ i' < i, ∃ e' ℓ', (eventLog r u k)[i']? = some e' ∧ e'.cut = .ac ℓ' ∧ ℓ'.call ≠ .restart ∧ e'.acPre.voted ≠ (n : Int) ∧ e'.acPost.voted = (n : Int) := by
   have hv := hc.exec
   refine ((event_thread hv u k).through (fun i z => z.2 = (n : Int) → ∃ i' < i, ∃ e' ℓ', (eventLog r u k)[i']? = some e' ∧ e'.cut = .ac ℓ' ∧ ℓ'.call ≠ .restart ∧ e'.acPre.voted ≠ (n : Int) ∧ e'.acPost.voted = (n : Int)) (fun h => (h0 h).elim) fun i e he hfg hI h => ?_).2 i e he h1
@@ -233,7 +234,7 @@ private theorem voted_in (hc : Clean r) {u : V} {k n i : Nat} {e} (he : (eventLo
   exact hp h'
 
 /-- **A block that a node may cross when it signs, it could cross at its vote**, if it voted in the same tick. -/
-private theorem vote_cross (hc : Clean r) (c W η : Time) {u : V} {t k i : Nat} {e ℓ} (L : LooksAt r u t k i e ℓ) {s : Nat} (ht : t = 4 * (s + 1)) (hvt : e.acPre.voted = ((s + 1 : Nat) : Int)) {C : Spot r} (hC : C ∈ ((knowing r u t).limits (record r)).cross) :
+private theorem vote_cross (hc : Faithful r) (c W η : Time) {u : V} {t k i : Nat} {e ℓ} (L : LooksAt r u t k i e ℓ) {s : Nat} (ht : t = 4 * (s + 1)) (hvt : e.acPre.voted = ((s + 1 : Nat) : Int)) {C : Spot r} (hC : C ∈ ((knowing r u t).limits (record r)).cross) :
     C ∈ (limits r u (4 * s + 5)).cross := by
   have hv := hc.exec
   have h0 : (Reads.atCut r u k).node.ac.voted ≠ ((s + 1 : Nat) : Int) := by
@@ -280,7 +281,7 @@ private theorem newLocks_eq {u : V} {j : Nat} {M : Chain.Lock (Spot r)} (hM : M 
   exact ⟨⟨⟨N, .inr hN, rfl⟩, hb⟩, hN.1, X, hX⟩
 
 /-- **The lock of the last count is still there when a node signs.** -/
-private theorem lock_there (hc : Clean r) (c W η : Time) {u : V} {t k n j : Nat} {e ℓ} (L : LooksAt r u t k n e ℓ) (h3 : 4 * j + 6 ≤ t) (h4 : t ≤ 4 * j + 9) (haw : ∀ w, time r (4 * j) ≤ w → w ≤ time r t → r.1.awake u w = true) {C : Spot r}
+private theorem lock_there (hc : Faithful r) (c W η : Time) {u : V} {t k n j : Nat} {e ℓ} (L : LooksAt r u t k n e ℓ) (h3 : 4 * j + 6 ≤ t) (h4 : t ≤ 4 * j + 9) (haw : ∀ w, time r (4 * j) ≤ w → w ≤ time r t → r.1.awake u w = true) {C : Spot r}
     (hw : ∃ M ∈ Optimistic.newLocks ep.k ep.c (committee r c W η) (limits r) (TodayEpbsQuick.fresh ep.k ep.c) (uses r c W η) (quick r) (run r c W η) u j, C ≤ M.block)
     (hcr : ∀ t', 4 * j + 6 ≤ t' → t' ≤ t → C ∈ (limits r u t').cross) (hcr' : C ∈ ((knowing r u t).limits (record r)).cross)
     (hq : 4 * j + 8 ≤ t → (∀ w ∈ (quick r).all u (j + 2), C ∈ w.limits.cross) ∧ Tolerated (fun _ A => A.ncard) (committee r c W η) (j + 1) ((run r c W η).view (uses r c W η) u (j + 1)) C) :
@@ -369,22 +370,23 @@ private theorem lock_there (hc : Clean r) (c W η : Time) {u : V} {t k n j : Nat
 /-! ## What the node signs for -/
 
 /-- **A node signs for the block of its last fast lock, or for a higher one**, in a healthy run. -/
-theorem highest (hc : Clean r) (c W η : Time) {X : ℕ+} {gst : Time} {s₀ : Nat} (h : LedRun r X gst s₀) {z : Nat} (hz : time r z ≤ r.2.horizon) :
+theorem highest (hc : Faithful r) (ho : (honest r).Nonempty) (c W η : Time) {X : ℕ+} {gst till : Time} {s₀ : Nat} (h : ServiceRun r X gst s₀ till) {z : Nat} (hz : time r z ≤ till) :
     let locks := TodayEpbsQuick.signerLocks slot Slots.Name.root ep.k ep.c (committee r c W η) (record r) (knows r) (quick r) (run r c W η) (mail r)
-    ∀ u ∈ honest r, ∀ t, 4 * s₀ ≤ t → t ≤ z → (votes r).turn u t → ∀ j, 4 * j + 6 ≤ t → t ≤ 4 * j + 9 →
+    ∀ t, 4 * s₀ ≤ t → t ≤ z → ∀ u ∈ honestBy r t, (votes r).turn u t → ∀ j, 4 * j + 6 ≤ t → t ≤ 4 * j + 9 →
       ∀ C, locks.writes u j C → (∀ t', 4 * j + 6 ≤ t' → t' ≤ t → C ∈ ((knows r u t').limits (record r)).cross) → C ∈ (((votes r).knows u t).limits (record r)).cross →
         (4 * j + 8 ≤ t → (∀ l ∈ locks.early u (j + 2), C ∈ l.cross) ∧ Tolerated (fun _ A => A.ncard) (committee r c W η) (j + 1) ((run r c W η).view locks.ballot u (j + 1)) C) →
           ∃ X, (votes r).source u t = some X ∧ C ≤ X := by
   classical
-  intro locks u hu t h1 h2 ⟨k, n, e, ℓ, L⟩ j h3 h4 C hw hcr hcr' hq
+  intro locks t h1 h2 u hu ⟨k, n, e, ℓ, L⟩ j h3 h4 C hw hcr hcr' hq
   have hv := hc.exec
   have hΔ := r.1.ΔAC_pos
   have hcr' : C ∈ ((knowing r u t).limits (record r)).cross := hcr'
   have hkt : evtTime r k = time r t := evtTime_of_getElem L.event
-  have hhor : time r t ≤ r.2.horizon := (time_mono h2).trans hz
+  have hhor : time r t ≤ till := (time_mono h2).trans hz
   have haw : ∀ w, time r (4 * j) ≤ w → w ≤ time r t → r.1.awake u w = true := fun w a b => by
-    refine h.healthy.2.1.2 u w ?_ (b.trans hhor) fun hf => hu (r.2.faultyAt_mono (b.trans hhor) hf)
-    have r1 := ready_le h.ready
+    refine h.service.awake u w ?_ (b.trans hhor) fun hf => hu (r.2.point.faultyAt_mono b hf)
+    have r1 : max gst 0 + catchUp r + 1 ≤ time r (4 * s₀) := h.ready
+    have c12 := catchUp_ge (r := r)
     have r2 : time r (4 * s₀) ≤ time r (4 * j + 9) := time_mono (by omega)
     have r3 : time r (4 * j + 9) = time r (4 * j) + 9 * r.1.ΔAC := by unfold time; push_cast; ring
     linarith [catchUp_ge (r := r)]
@@ -481,7 +483,7 @@ theorem highest (hc : Clean r) (c W η : Time) {X : ℕ+} {gst : Time} {s₀ : N
     · refine (hnot ?_).elim
       obtain ⟨-, Z, ⟨hZ, -⟩, hCZ⟩ := hcr'
       rw [knowing_eq hc L] at hZ
-      obtain ⟨_, g'⟩ := good_any hc ⟨u, hu⟩ u (t + 1)
+      obtain ⟨_, g'⟩ := good_any hc ho u (t + 1)
       exact (Place.ext h5 h6 : C = G) ▸ has_below hc g' hZ.2 hCZ
   · exact .inr ⟨h5, h6⟩
 

@@ -15,7 +15,9 @@ namespace Refactor
 def slice (s : String) (a b : Nat) : String := String.Pos.Raw.extract s ⟨a⟩ ⟨b⟩
 def startOf (s : Syntax) : Nat := (s.getPos?.map (·.byteIdx)).getD 0
 def stopOf (s : Syntax) : Nat := (s.getTailPos?.map (·.byteIdx)).getD 0
-def modFile (m : Name) : String := "/".intercalate (m.components.map toString) ++ ".lean"
+/-- The source folder of a library, as in the lakefile. -/
+def srcDir (lib : String) : String := if lib == "ConsensusLeanLayers" then "layers/" else ""
+def modFile (m : Name) : String := srcDir m.getRoot.toString ++ "/".intercalate (m.components.map toString) ++ ".lean"
 
 /-- One command of a file. -/
 structure Cmd where
@@ -156,8 +158,8 @@ def oleanDir : System.FilePath := ".lake/build/lib/lean"
 /-- Load the library `lib`: every module with a source file in the folder of that name. -/
 def load (lib : String) : IO Work := do
   initSearchPath (← findSysroot)
-  let files := (← System.FilePath.walkDir lib).map toString |>.filter (·.endsWith ".lean") |>.qsort (· < ·)
-  let mods := files.map fun f => ((f.dropEnd 5).toString.replace "/" ".").toName
+  let files := (← System.FilePath.walkDir (srcDir lib ++ lib)).map toString |>.filter (·.endsWith ".lean") |>.qsort (· < ·)
+  let mods := files.map fun f => ((((f.drop (srcDir lib).length).toString.dropEnd 5).toString.replace "/" ".")).toName
   let fresh ← IO.Process.output { cmd := "lake", args := #["build", "--no-build", lib] }
   let built ← mods.allM fun m => (modToFilePath oleanDir m "olean").pathExists
   unless fresh.exitCode == 0 && built do
@@ -884,7 +886,7 @@ It lists what it leaves to a person and every file that it edits; with --dry it 
 Lean checks the result, so build next, and review the diff, above all in files of the trusted surface.
 Start from a clean checkout. It writes nothing if it finds a conflict, and if writing fails it puts back what it replaced.
 But if it is interrupted, or cannot put a file back, some files stay edited: then use Git to restore them.
---lib=ConsensusLeanLayers, run in layers/ with ../scripts/Refactor.lean, edits the layered model."
+--lib=ConsensusLeanLayers edits the layered model."
 
 /-- Does a term leave a gap in a proof? -/
 partial def gap : Syntax → Bool

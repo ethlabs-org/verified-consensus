@@ -33,19 +33,6 @@ theorem runHealthy_of_healthy [ep.Stock] (hc : CleanRun r)
     RunHealthy r g :=
   ⟨hc, healthyFor_of_healthy hc h⟩
 
-theorem runSleepy_of_sleepy [ep.Stock] (hc : CleanRun r)
-    (h : (epbsSystem ep V).Sleepy (epbsProgress ep V).toExternal (epbsContract ep) r) :
-    RunSleepy r :=
-  ⟨hc, faultyShort_iff.2 (sleepy_faultyFail hc h.2.1
-    (show r.2.ExecutionValid from hc.1).horizon_nonneg), h⟩
-
-/-- The trusted `DrainedAt` gives the premise of the proofs at the trusted height. -/
-theorem drainedFrom_of_drainedAt [ep.Stock] (hc : CleanRun r) {a z : Time} {u : Nat}
-    (h : DrainedAt ep r g a u z) : DrainedFrom r g (resetHeight r g) a u z := by
-  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := h
-  obtain ⟨p, b⟩ := resetPremisesAt_of_upTo hc.1 h3.2.1.1 h6 h4
-  exact ⟨h1, h2, healthyFor_of_healthy hc h3, p, h5, h6, b⟩
-
 end Consensus.EpbsGoldilocks
 
 end

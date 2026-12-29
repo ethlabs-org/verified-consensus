@@ -2,6 +2,7 @@ module
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Store.Handlers
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Common.Tree
 public import ConsensusLeanLayers.Finality.Gadget
+public import ConsensusLeanLayers.Slots.Quorum
 public import Mathlib.Data.Set.Card
 
 @[expose] public section
@@ -48,9 +49,12 @@ structure Sound : Prop where
   reachable : ∀ st ∈ x.stores, st.Reachable x.genesisPayload
   /-- A root names one block, and slots grow from a block to the next. -/
   coherent : Coherent x.held
-  quorum : x.P.fg.quorum = .stock _ x.P.fg.hn
   /-- Each validator has one key. -/
   keys : x.key.Injective
+
+/-- **The stock quorum rule**: two thirds of all validators, whatever the chain. -/
+structure Stock : Prop where
+  quorum : x.P.fg.quorum = .stock _ x.P.fg.hn
   all : x.P.n = Nat.card V
 
 /-- A store that today's handlers made, with blocks of the run only. Each of `stores` is one, and so
@@ -94,6 +98,9 @@ open Classical in
 noncomputable def chain (a : Name x) : FG.ChainState x.P.n :=
   if h : ∃ st : Store x.P x.Payload, st ∈ x.stores ∧ ∃ A ∈ st.tree, A.root = a.root
   then h.choose.σ a.root else FG.ChainState.init x.P.fg
+
+/-- **These validators are a quorum for a block right above `a`**, by the rule of the engine. -/
+def tested (a : Name x) (S : Set V) : Prop := quorumOn x.P.fg x.key (chain a).chain S
 
 /-- The attestations on the chain of a block. -/
 def onChain (a : Name x) : Set (FG.Att x.P.n) :=

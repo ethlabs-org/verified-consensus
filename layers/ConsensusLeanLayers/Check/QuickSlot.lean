@@ -35,7 +35,7 @@ theorem round_claims {life g lo : Nat} (T : ∀ s, (q.outcome (wider k c committ
     exact round_later hC n (by omega) fun i h1 h2 => upto hs hs' i h1 (by omega)
   have pair : ∀ {s s' C C'}, (q.outcome (wider k c committee way Φ dom q) r).Settled life g s → (q.outcome (wider k c committee way Φ dom q) r).Settled life g s' → Carried (wider k c committee way Φ dom q) q r s C ∨ r.Found s C → Carried (wider k c committee way Φ dom q) q r s' C' ∨ r.Found s' C' → OneChain C C' := by
     have one : ∀ {s C C'}, (q.outcome (wider k c committee way Φ dom q) r).Settled life g s → Carried (wider k c committee way Φ dom q) q r s C ∨ r.Found s C → Carried (wider k c committee way Φ dom q) q r s C' ∨ r.Found s C' → OneChain C C' := fun hs hC hC' =>
-      (T _ hs).toTurn.solid_one (fun w => (T _ hs).solid hC _ ((T _ hs).root w _ (by omega))) hC hC'
+      (T _ hs).toTurn.solid_one hC hC'
     intro s s' C C' hs hs' hC hC'
     rcases Nat.lt_trichotomy s s' with h | rfl | h
     · exact one hs' (Or.inl (Or.inl (all hs hs' h hC))) hC'
@@ -51,7 +51,7 @@ theorem round_claims {life g lo : Nat} (T : ∀ s, (q.outcome (wider k c committ
   · have hC := shown hC
     exact ⟨(next hs hC).1, (next hs hC).2, fun s' v' C' hs' hC' => pair hs hs' hC (hC'.elim (T s' hs').confirmed shown)⟩
   · have st : ∀ i, s < i → i ≤ s' → (q.outcome (wider k c committee way Φ dom q) r).Settled life g i := fun i a b => settled_upTo hs h2 (by omega) b
-    have h3 : (r.outcome (wider k c committee way Φ dom q)).AllVoteFor (s + 1) Q.block := fun w hw => (works.leader s (T s hs) p Q ho w hw).ge
+    have h3 : (r.outcome (wider k c committee way Φ dom q)).AllVoteFor (s + 1) Q.block := fun w hw => (works.leader s (T s hs).common p Q ho w hw).ge
     refine (T s' (st s' h1 le_rfl)).confirms ?_ hv
     rcases Nat.lt_or_ge (s + 1) s' with h4 | h4
     · exact all (st (s + 1) (by omega) (by omega)) (st s' h1 le_rfl) h4 (Or.inl (Or.inl h3))

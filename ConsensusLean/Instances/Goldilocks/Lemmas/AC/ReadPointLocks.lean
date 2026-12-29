@@ -53,20 +53,6 @@ theorem castAt_liveLockBlocks_chain (hr : ACLocalRun (goldilocksAC sp FGP) H U t
   obtain ⟨hΦ, hΦU⟩ := frameIn_of_callAt hr hy hc.1
   exact (castAt_readPoint_lockInv hr hini hy hc).liveBlocks_chain hr.coherent hΦ hΦU
 
-/-- **A read live lock is compatible with every live lock.** At an honest vote, a live lock
-block of the read point, or `F`, is compatible with every live lock block of the read
-point; from starts up to the vote permission. -/
-theorem castAt_compatible_of_live (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini)
-    (hini : ∀ y, VoteStart sp.genesisRoot (ini y))
-    {y : Fin sp.n} (hy : y ∈ H) {i : Nat} {ℓ : ACLabel (goldilocksAC sp FGP)}
-    {e : Em sp FGP} (hc : CastAt tr y i ℓ e) {t : Time} {C : Blk sp.n FGP}
-    (hC : C ∈ liveLockBlocks sp e.readPoint.locks ℓ.frame t ∪ {ℓ.frame.F}) :
-    ∀ L ∈ liveLockBlocks sp e.readPoint.locks ℓ.frame t, Compatible ℓ.frame.tree L C := by
-  have hΦ := (frameIn_of_callAt hr hy hc.1).1
-  obtain ⟨-, hanc⟩ := anc_getAnchor hΦ (castAt_liveLockBlocks_chain hr hini hy hc t)
-  intro L hL
-  exact anc_total hΦ.coherent (hanc L (Or.inl hL)) (hanc C hC)
-
 end Consensus.Goldilocks.AC
 
 end

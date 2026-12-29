@@ -628,20 +628,6 @@ theorem real_run_eager (F : ChainShapeFamily O Info) (p : EnvPoint V) (hp : 0 �
   exact ⟨hash, events, hv,
     Model.Run.not_hashCollision_of_injective (Model.Run.injectiveHash_iff.mpr hinj), he, hc⟩
 
-/-- The canonical run at a witness point, from GST `g`, with some injective
-hash and an admissible selection `sel`: valid, no collision, and eager from
-`g`; its point, PKI and selection are the given ones definitionally
-(a `Run` literal). -/
-theorem real_run_sel (F : ChainShapeFamily O Info) (p : EnvPoint V) (hp : 0 ≤ p.horizon) (g : Time)
-    (sel : (protoOf (compiled F) p.env).Role → Finset (Fin (Fintype.card V)))
-    (hsel : (protoOf (compiled F) p.env).SelAdmits sel) :
-    ∃ hash relay events,
-      let rho := Model.Run.mk (F := compiled F) (E := p.env) p.faultyAt p.faultyAt_mono
-          p.horizon events key sel p.submit relay hash
-      rho.ExecutionValid ∧ ¬ rho.HashCollision ∧ CommLog.EagerFrom rho.point rho.log g := by
-  obtain ⟨hash, events, hv, hnc, he, -⟩ := real_run_eager key F p hp g sel hsel
-  exact ⟨hash, _, events, hv, hnc, he⟩
-
 /-- The sleepy witness at a run PKI `key'` and an admissible selection `sel` at which the progress
 requirement holds and every selected committee is `C`: everyone awake, the synchronous canonical
 run with the eager relay, horizon `H` long enough for one liveness deadline and one progress
@@ -794,47 +780,6 @@ theorem healthy_witness_sel_at (ha : K.params.Admissible) (hroom : K.params.Room
     change max 0 (max g 0 + (K.params.heal cap i : Time) * Δ) + Δ +
       (K.params.latency cap i : Time) * Δ ≤ H
     rw [max_eq_right hheal]; exact h1
-
-/-- The healthy witness at GST `g` under a run PKI `key'` and an admissible selection `sel`,
-extremal on duty roles, at which the progress requirement holds: everyone awake (full
-participation, one faulty validator, outside the extremal committee unless that committee misses
-at most one key), the canonical run from `g` (no receipt before `g`), horizon `H` long enough for
-one liveness deadline after the heal point, two cuts after it, and one progress window from
-`ready`. -/
-theorem healthy_witness_sel (ha : K.params.Admissible) (hroom : K.params.Room (Fintype.card V))
-    (hΔ1 : 1 < Δ)
-    (cap : Capability) (i : K.Idx) (g : Time) (key' : Fin (Fintype.card V) ≃ V)
-    (sel : (protoOf (compiled F) (realPoint key hn Δ hΔ allAwake H).env).Role →
-      Finset (Fin (Fintype.card V)))
-    (hsel : (protoOf (compiled F) (realPoint key hn Δ hΔ allAwake H).env).SelAdmits sel)
-    (hduty : ∀ s k, sel (ShapeRole.duty s k :
-        ShapeRole (F (pubOf (realPoint key hn Δ hΔ allAwake H).env)).skel.Kind) =
-      extremalSel F (realPoint key hn Δ hΔ allAwake H).env (ShapeRole.duty s k))
-    (hgood : kv key hn 0 (by decide) ∉ (extremalCommittee F
-        (realPoint key hn Δ hΔ allAwake H).env).map key'.toEmbedding ∨
-      Fintype.card V - 1 ≤ ((extremalCommittee F
-        (realPoint key hn Δ hΔ allAwake H).env).map key'.toEmbedding).card)
-    (hprog : ∀ c s e, shapeHolds F (K.progress cap i) c s e
-      (realPoint key hn Δ hΔ allAwake H) (key', sel))
-    (h1 : max g 0 + (K.params.heal cap i : Time) * Δ + Δ + (K.params.latency cap i : Time) * Δ ≤ H)
-    (h2 : max g 0 + (K.params.heal cap i : Time) * Δ + 2 ≤ H)
-    (h3 : max g 0 + (K.params.catchUp : Time) * Δ + 1 +
-      progLen F K cap i (⟨Δ, hΔ, allAwake⟩ : Env V) ≤ H) :
-    ∃ rho : Model.Run (compiled F) (realPoint key hn Δ hΔ allAwake H).env,
-      rho.point = realPoint key hn Δ hΔ allAwake H ∧ rho.key = key' ∧ rho.sel = sel ∧
-      (Sys F V).Witness ⟨_, rho⟩ ∧
-      CommLog.EagerFrom ((Sys F V).pt ⟨_, rho⟩)
-        ((Sys F V).log ⟨_, rho⟩) g ∧ (Sys F V).Healthy (shapeProgress F V).toExternal K g ⟨_, rho⟩ ∧
-      (Sys F V).prog (shapeProgress F V) K cap i ((Sys F V).ready K g ⟨_, rho⟩) rho.horizon
-        ⟨_, rho⟩ ∧
-      ProgressActive F K cap i ((Sys F V).ready K g ⟨_, rho⟩) rho ∧
-      rho.point.TxLiveActive ((Sys F V).cDur K ⟨_, rho⟩)
-        ((Sys F V).heal K cap i g ⟨_, rho⟩) ((Sys F V).lat K cap i ⟨_, rho⟩) ∧
-      SafeActive ((Sys F V).cDur K ⟨_, rho⟩) ((Sys F V).heal K cap i g ⟨_, rho⟩) rho.point := by
-  obtain ⟨rho, hp, hk, hs, -, -, h⟩ := healthy_witness_sel_at (tx := 0) key hn hΔ H ha hroom
-    hΔ1 cap i g key' sel hsel _ (selected_of_duty F _ key' sel hduty)
-    (hgood.imp_right (beta_margin_of_large ha.β_range.2 hroom.2.2 _)) hprog h1 h2 h3
-  exact ⟨rho, hp, hk, hs, h⟩
 
 /-- The healthy witness at GST `g` under the extremal selection (key `1`
 proposes every slot) and the run PKI of `exists_witness_key`. -/

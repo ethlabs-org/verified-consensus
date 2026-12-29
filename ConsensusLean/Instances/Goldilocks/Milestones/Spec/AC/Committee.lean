@@ -11,9 +11,6 @@ namespace Consensus.Goldilocks.AC
 structure CommitteeDict (n : Nat) where
   committee : Nat → Set (Fin n)
 
-/-- Every validator participates in every slot. -/
-def CommitteeDict.full (n : Nat) : CommitteeDict n := ⟨fun _ => Set.univ⟩
-
 end Consensus.Goldilocks.AC
 
 end

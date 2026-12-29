@@ -51,7 +51,7 @@ class Graph:
         for f in files:
             e = out.index(b'\n', i)
             size = int(out[i:e].split()[2])
-            m = f[:-5].replace('/', '.')
+            m = f[:-5].removeprefix('layers/').replace('/', '.')  # the layers' source folder
             self.src[m] = out[e + 1:e + 1 + size].decode()
             self.file[m] = f
             i = e + 1 + size + 1

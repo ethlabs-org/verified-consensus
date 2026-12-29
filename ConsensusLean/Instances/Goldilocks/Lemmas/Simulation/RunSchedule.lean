@@ -135,25 +135,6 @@ theorem simTrace_sleep_of_restart (hv : rho.StructuralValid) :
   rw [(simTrace_encoding S rho hn).1] at hr ⊢
   exact NodeAsChainShape.CanonicalTrace.sleep_of_restart (traceEncoding S hn) rho hv hr
 
-/-- An honest node is asleep one tick before each of its restarts. -/
-theorem simTrace_asleep_before_restart (hv : rho.StructuralValid) :
-    ∀ y ∈ honestKeys S rho, ∀ i, (simTrace S rho hn).RestartAt y i →
-      ¬ (simTrace S rho hn).awake y ((simTrace S rho hn).time i - 1) := by
-  rintro y hy i ⟨ℓ, ⟨hnode, hlab⟩, hcall⟩ h
-  have hl : (simTrace S rho hn).label i ≠ none := by rw [hlab]; simp
-  obtain ⟨r, i₀, ev, -, he, -, -, hidx, hn', ht, -, hlab'⟩ :=
-    simTrace_cut_origin S rho hn hl
-  have hrl : r.label = .ac ℓ := Option.some.inj (hlab'.symm.trans hlab)
-  obtain ⟨v, t, rfl⟩ :=
-    restart_of_mem_eventCuts S rho hn he (List.mem_of_getElem? hidx) hrl hcall
-  simp only [Model.Event.node, Model.Event.time] at hn' ht
-  have hkey : v = rho.key y := key_of_ownKey S rho (hn'.symm.trans hnode)
-  subst hkey
-  obtain ⟨-, -, hw2⟩ := hv.restart_at_wake _ _ (List.mem_of_getElem? he)
-  have hw := ((awake_iff' S rho hn y _).mp h).1
-  rw [ht, hw2] at hw
-  exact Bool.false_ne_true hw
-
 omit [DecidableEq V] in
 theorem blockObj_fields {B C : Blk (S.params (pubOf E) hn)}
     (hB : B.parent ≠ none) (hC : C.parent ≠ none)

@@ -172,7 +172,7 @@ structure ReadAt (c Y η : Time) (v : V) (t k i : Nat) (on : Bool := false) : Pr
     ((run S rho hn c Y η on).within v t i)
 
 /-- What the node knows of blocks and of finality is what its frame says. -/
-theorem ReadAt.sees (hc : Clean S rho on) {c Y η : Time} {v : V} {t k i : Nat}
+theorem ReadAt.sees (hc : Faithful S rho on) {c Y η : Time} {v : V} {t k i : Nat}
     (h : ReadAt (S := S) (rho := rho) (hn := hn) c Y η v t k i on) :
     Sees S rho hn ((simTraceAt S rho hn).state (rho.ownKey v) k).fg.toFrame
       ((run S rho hn c Y η on).within v t i).known :=
@@ -181,7 +181,7 @@ theorem ReadAt.sees (hc : Clean S rho on) {c Y η : Time} {v : V} {t k i : Nat}
 
 omit [Ordered S rho hn] in
 /-- A call for a block comes after another cut of the same event. -/
-private theorem not_between (hc : Clean S rho on) {y : Fin (Fintype.card V)} {k : Nat}
+private theorem not_between (hc : Faithful S rho on) {y : Fin (Fintype.card V)} {k : Nat}
     (hk : (simTraceAt S rho hn).IsCall y k → (simTraceAt S rho hn).pos k = 0) :
     ¬ Between S rho hn y k := by
   rintro ⟨j, B, rfl, hj⟩
@@ -199,7 +199,7 @@ private theorem not_between (hc : Clean S rho on) {y : Fin (Fintype.card V)} {k 
 /-- **Every state between two events of the run is such a state**, if the node was awake at the last
 time of a tick, `T`, and did not restart then. It is of step `T + 1` once the node has ticked, and
 of the step before until then. -/
-theorem readAt (hc : Clean S rho on) (c Y η : Time) {v : V} {σ : Time} {T k : Nat}
+theorem readAt (hc : Faithful S rho on) (c Y η : Time) {v : V} {σ : Time} {T k : Nat}
     (h1 : time E T ≤ σ) (h2 : σ < time E (T + 1)) (hh : rho.point.HonestAt v σ)
     (hz : σ ≤ rho.horizon) (ha : E.awake v (time E T) = true)
     (hr : ∀ j, (simTraceAt S rho hn).RestartAt (rho.ownKey v) j →
@@ -263,7 +263,7 @@ theorem readAt (hc : Clean S rho on) (c Y η : Time) {v : V} {σ : Time} {T k : 
 
 /-- **No live lock is against a block that fits the node.** This is all that the head needs of the
 locks. -/
-theorem locks_fit (hc : Clean S rho on) {c Y η : Time} {v : V} {t k i : Nat} {C : Name S rho hn}
+theorem locks_fit (hc : Faithful S rho on) {c Y η : Time} {v : V} {t k i : Nat} {C : Name S rho hn}
     (hR : ReadAt (S := S) (rho := rho) (hn := hn) c Y η v t k i on)
     (hf : TodayCalls.Fits (run S rho hn c Y η on) v t i C) :
     let n := (simTraceAt S rho hn).state (rho.ownKey v) k
@@ -271,7 +271,7 @@ theorem locks_fit (hc : Clean S rho on) {c Y η : Time} {v : V} {t k i : Nat} {C
       OneChain C ⟨B.root⟩ := by
   intro n l hl he B hB e
   have hs := hR.sees hc
-  obtain ⟨_, hV⟩ := blocksValid hc
+  have hV := textValid (hn := hn) hc
   rw [e]
   by_cases hb : (⟨l.block⟩ : Name S rho hn) = ⊥
   · rw [hb]
@@ -349,7 +349,8 @@ private theorem latest_majority {A : AC.ACState (par E S hn).n} {Φ : TFrame E S
     (congrArg A.blockStamp e) ▸ hst H hH⟩⟩
 
 /-- **A block that a node has is not of a later slot.** -/
-theorem slot_le_of_has (hc : Clean S rho on) (hV : (text S rho hn).Valid) {c Y η : Time} {v : V}
+theorem slot_le_of_has (hc : Faithful S rho on) (hV : (text S rho hn).Valid (counts S rho hn))
+    {c Y η : Time} {v : V}
     {t : Nat} {b : Name S rho hn} (hb : b ∈ ((run S rho hn c Y η on).state v t).known.chains) :
     4 * (text S rho hn).slot b ≤ t := by
   obtain ⟨ht, rfl | ⟨t', e, hstep⟩⟩ :=
@@ -372,7 +373,8 @@ theorem slot_le_of_has (hc : Clean S rho on) (hV : (text S rho hn).Valid) {c Y �
 /-- **Today's head extends a block with more than half of the votes** of the slot whose votes give
 it, in every state between two calls. The clock `τ` of the node is in the step. Of the locks it only
 matters that no live one is against the block (`locks_fit`). -/
-theorem head_backed (hc : Clean S rho on) (hV : (text S rho hn).Valid) {c Y η : Time} {v : V}
+theorem head_backed (hc : Faithful S rho on) (hV : (text S rho hn).Valid (counts S rho hn))
+    {c Y η : Time} {v : V}
     {τ : Time} {t k i j : Nat} {C : Name S rho hn} (h1 : time E t ≤ τ) (h2 : τ < time E (t + 1))
     (hR : ReadAt (S := S) (rho := rho) (hn := hn) c Y η v t k i on)
     (hj : 4 * j + 2 ≤ t ∧ t ≤ 4 * j + 5)
@@ -433,7 +435,7 @@ theorem head_backed (hc : Clean S rho on) (hV : (text S rho hn).Valid) {c Y η :
 
 /-- **Today's head extends a block that fits and has a live fast lock**: the walk starts at the
 highest live lock. -/
-theorem head_locked (hc : Clean S rho on) {c Y η : Time} {v : V} {τ : Time} {t k i : Nat}
+theorem head_locked (hc : Faithful S rho on) {c Y η : Time} {v : V} {τ : Time} {t k i : Nat}
     {L : Chain.Lock (Name S rho hn)} (h1 : time E t ≤ τ) (h2 : τ < time E (t + 1))
     (hR : ReadAt (S := S) (rho := rho) (hn := hn) c Y η v t k i on)
     (hr : ((run S rho hn c Y η on).within v t i).known.root ≤ L.block)
@@ -486,7 +488,8 @@ theorem head_locked (hc : Clean S rho on) {c Y η : Time} {v : V} {τ : Time} {t
   exact hs.total _ ((hs.chains _).2 ⟨B', hB', rfl⟩).1 _ hBX _ h
 
 /-- **Today's head has what the claims about nodes ask of a head** (`TodayCalls.Leads`). -/
-theorem head_leads (hc : Clean S rho on) (hV : (text S rho hn).Valid) {c Y η : Time} {v : V}
+theorem head_leads (hc : Faithful S rho on) (hV : (text S rho hn).Valid (counts S rho hn))
+    {c Y η : Time} {v : V}
     {τ : Time} {t k i j : Nat} (h1 : time E t ≤ τ) (h2 : τ < time E (t + 1))
     (hR : ReadAt (S := S) (rho := rho) (hn := hn) c Y η v t k i on)
     (hj : 4 * j + 2 ≤ t ∧ t ≤ 4 * j + 5) :
@@ -499,7 +502,8 @@ theorem head_leads (hc : Clean S rho on) (hV : (text S rho hn).Valid) {c Y η : 
   · exact head_locked hc h1 h2 hR h3 hL hk hf
 
 /-- **Today's head extends what everybody voted for** in this slot, if it fits the node. -/
-theorem head_has (hc : Clean S rho) (hV : (text S rho hn).Valid) {c Y η : Time} {v : V}
+theorem head_has (hc : Faithful S rho) (hV : (text S rho hn).Valid (counts S rho hn))
+    {c Y η : Time} {v : V}
     (hfol : (run S rho hn c Y η).Follows) {τ : Time} {t k i j : Nat} {C : Name S rho hn}
     (h1 : time E t ≤ τ) (h2 : τ < time E (t + 1))
     (hR : ReadAt (S := S) (rho := rho) (hn := hn) c Y η v t k i)

@@ -19,7 +19,7 @@ validator sets](#changing-validator-sets).
 | What is Goldilocks? | `Instances/Goldilocks/Family.lean`, then the rules in `Instances/Goldilocks/Spec/` |
 | What is claimed about Goldilocks? | `Instances/Goldilocks/Statements/Correct.lean` |
 | What is ePBS, and what is claimed about it? | `Instances/EpbsGoldilocks/Spec/Family.lean`, `Instances/EpbsGoldilocks/Statements/Correct.lean` |
-| Where is that proved? | `Proofs/Growing/Obligations/Main.lean` for Goldilocks and `Proofs/Correct/Main.lean` for ePBS, each in its instance's folder |
+| Where is that proved? | `Slots/Certified.lean` in `layers/ConsensusLeanLayers/`, for both protocols; the guarantees on every run in `Proofs/Always/Main.lean` of each instance's folder |
 
 `Challenge.lean` lists what is certified, and [`definition.md`](definition.md#reading-order-the-trusted-files) gives the
 full reading order of the trusted files. The library root `ConsensusLean.lean` is a generated list of every module, not a reading order.
@@ -62,7 +62,7 @@ of an instance of a non-`Prop` class anyway, and the checker does not flag those
 (the block tree that the finality gadget hands to the available chain), `AC` (available chain), `Node` (both
 together), `Run` (a run of the node), and `Engine` (messages, signing roles, and the steps the execution model runs).
 `Family.lean` states the protocol directly, and the headline is about that. `Milestones/AsChainShape.lean` states it again
-as a chain shape. The proofs use that form, and so does `MeetsObligations`, the milestone statement they go through.
+as a chain shape. Some proofs and tests use that form.
 
 The folders of `Lemmas/` build on each other in this order:
 
@@ -72,7 +72,7 @@ The folders of `Lemmas/` build on each other in this order:
 | `Compose` | The node: both parts together, over a run of the node |
 | `Healing` | What holds some time after the network becomes synchronous |
 | `Simulation` | Every engine run is a run of the node |
-| `Obligations` | Coefficients and services that the proof of `MeetsObligations` needs |
+| `Obligations` | Coefficients and services that the proofs need |
 | `Generic` | Results about healing and sleepy participation for any available chain on this node |
 | `Growing/<subject>` | Runs in which the set of faulty validators grows. The certified statements use these. |
 
@@ -99,6 +99,23 @@ this order; each uses only the parts before it.
 `ProtocolBlocks/Lemmas/AC` and the Goldilocks folder `Lemmas/AC` do not use `FG`. The ePBS folder `Lemmas/AC` and the
 Goldilocks folder `Lemmas/Growing/AC` do.
 
+## Inside the layered model
+
+`layers/ConsensusLeanLayers/` has the arguments over many slots, on paper, and links them to the engine. Its folders, from the
+simple to the detailed; [`DESIGN.md`](../layers/DESIGN.md) explains the design:
+
+| Folder | What it has |
+|---|---|
+| `Generic`, `Members.lean` | What a correct protocol guarantees, without slots or votes. Goldilocks, Simplex and the longest chain meet it. |
+| `Chain`, `Finality` | The laws that votes, results, locks, output and finality have to meet, and what follows from them |
+| `Walk`, `GiveUp`, `FastLocks`, `ShortLocks`, `Optimistic`, `Weights`, `TwoProposers`, `ValidatorSet`, `Epbs` | One rule or feature each |
+| `Paper`, `Plain`, `Framed`, `Combined` | Protocols on paper, put together from these. Today's are `Combined/Today.lean` and `Combined/TodayEpbs.lean`. |
+| `Node`, `Restart` | Nodes that receive messages, sleep and restart |
+| `Check` | The proofs of the claims, and example runs. `All.lean` lists the claims. |
+| `Execution` | The execution model of the library in the words of `Generic` |
+| `Slots` | A run of the engine is a run on paper, for both protocols, and the certified theorems (`Certified*.lean`) |
+| `Simplex`, `LongestChain` | Two other protocols, on paper only |
+
 ## Where a new file goes
 
 | New file | Place |
@@ -110,7 +127,8 @@ Goldilocks folder `Lemmas/Growing/AC` do.
 | A lemma about ePBS | `Instances/EpbsGoldilocks/Lemmas/<subject>`; there is no `Growing` folder |
 | A statement used inside the proofs | `Instances/<P>/Milestones/Statements` |
 | The headline of a protocol | `Instances/<P>/Statements`. It is certified only once it is in `Challenge.lean` ([`decisions.md`](decisions.md#trusted-surface-and-challenge-scope)). |
-| A finished result | `Instances/<P>/Proofs/<M>/Main.lean`, with its own `[[layer]]` |
+| An argument over several slots, for Goldilocks, ePBS or both | `layers/ConsensusLeanLayers/`: on paper in the folder of its rule, its link to the engine in `Slots/` ([`DESIGN.md`](../layers/DESIGN.md)) |
+| A finished result about rules or every run | `Instances/<P>/Proofs/<M>/Main.lean`, with its own `[[layer]]` |
 | A test, a counterexample or a witness run | `ConsensusLeanTest/<P>/<part>`; `ConsensusLeanWitness/` if it needs more memory than the 16 GB CI runners have ([`checks.md`](checks.md#witness-library)) |
 
 Then run `scripts/mk-roots.sh`, which adds the module to the generated root (for a witness, the command in
@@ -131,8 +149,8 @@ Then run `scripts/mk-roots.sh`, which adds the module to the generated root (for
 - `ConsensusLeanTest/`: tests by layer and by part of each protocol, and the pins of statements and axioms. `lake
   test` builds it. [`scenario-coverage.md`](scenario-coverage.md) says which test covers which premise.
 - `ConsensusLeanWitness/`: witness runs too large for the default checks.
-- `layers/`: the layered model, a Lake package of its own. It is not certified, and none of the checks above builds it
-  ([`DESIGN.md`](../layers/DESIGN.md)).
+- `layers/`: the layered model, from which `Solution` proves the certified theorems ([`DESIGN.md`](../layers/DESIGN.md)). It is
+  a library of the root package, which `scripts/check.sh` builds and checks whole.
 - `specs/<protocol>/tex/`: the protocol text and its claims. [`goldilocks-mapping.md`](goldilocks-mapping.md) and
   [`epbs-goldilocks-mapping.md`](epbs-goldilocks-mapping.md) lead from a claim to its Lean statement.
 - `scripts/`: the checks and their fixtures ([`checks.md`](checks.md)). `scripts/module-cones.py` lists the importers
@@ -152,10 +170,11 @@ the first five rows are protected: a change to them needs the commit lines and t
 | `Instances/Goldilocks/DynastyRule` | The one certified way of changing it, dynasties, and the certified Goldilocks statement (`Dynamic.lean`) |
 | `Instances/EpbsGoldilocks/TableHost.lean` | Where the ePBS state holds its node |
 | `Instances/EpbsGoldilocks/DynastyCorrect.lean` | The certified ePBS statement |
-| `Instances/Goldilocks/Milestones/{TableRule,DynastyRule}`, `Instances/EpbsGoldilocks/Milestones/{TableRule,Dynasty}` | The certified statements with any policy in the place of dynasties; the older statements, written around a Goldilocks node; and weak subjectivity. Proved, not certified, not trusted. |
-| `Instances/Goldilocks/{Lemmas,Proofs}/TableRule`, `Instances/EpbsGoldilocks/{Lemmas,Proofs}/TableRule` | The proofs, for every policy that hands over and settles (`Lemmas/TableRule/Policy.lean` in Goldilocks) |
-| `Instances/Goldilocks/{Lemmas,Proofs}/DynastyRule`, `Instances/EpbsGoldilocks/Proofs/Dynasty` | Dynasties hand over and settle, so both certified statements hold |
-| `Instances/Goldilocks/{Milestones,Lemmas,Proofs}/JointRule`, `Instances/EpbsGoldilocks/{Milestones,Proofs}/JointRule` | A second policy, the joint handover: its definition, and the same guarantees for both protocols. Not certified, not trusted. |
+| `Instances/Goldilocks/Milestones/TableRule`, `Instances/EpbsGoldilocks/Milestones/TableRule` | The certified statements with any policy in the place of dynasties, an older vocabulary for them, written around a Goldilocks node, and weak subjectivity (`Checkpoint.lean`). Not certified, not trusted. |
+| `Instances/Goldilocks/{Lemmas,Proofs}/TableRule`, `Instances/EpbsGoldilocks/Lemmas/TableRule` | Lemmas for every policy that hands over and settles (`Lemmas/TableRule/Policy.lean` in Goldilocks) |
+| `Instances/Goldilocks/Lemmas/DynastyRule` | Dynasties hand over and settle |
+| `Instances/Goldilocks/{Milestones,Lemmas}/JointRule`, `Instances/EpbsGoldilocks/Milestones/JointRule` | A second policy, the joint handover: its definition, its statements, and that it hands over and settles. Not certified, not trusted. |
+| `Slots/Policies.lean` in `layers/ConsensusLeanLayers/` | Both statements hold for every policy that hands over and settles; `Slots/CertifiedDynamic.lean` next to it applies this to dynasties |
 
 These folders may import the fixed-set ones, never the other way round, not even through another module. The entry
 `static` under `[[independence]]` in `boundaries.toml` lists them, and every other library module is checked against

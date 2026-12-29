@@ -682,45 +682,6 @@ theorem injectEvents_arrives_by
   exact CommLog.held_of_recv (rho.injectEvents_receives delay inj hcred h0 he hm h1 (Or.inl h2)
     hdh hw (haw _ (hle a) le_rfl))
 
-/-- **Every message of the schedule arrives within `D` of its send** when every delay is below
-`D > 1`. -/
-theorem injectEvents_arrives
-    (hcred : ∀ t v o, o ∈ inj t v → ∀ d, Obj.Contains o d → ∀ k r, d.auth = .signed k r →
-      k ∈ rho.sel r)
-    (h0 : 0 ≤ rho.horizon) {D : Time} (h1 : 1 < D)
-    (hdelay : ∀ e, 0 ≤ delay e ∧ delay e < D) (C : (protoOf F E).Object → Prop) :
-    (rho.injectRun delay inj).log.Arrives (rho.injectRun delay inj).point C
-      (fun a => max a 0 + D - 1) rho.horizon := by
-  refine rho.injectEvents_arrives_by delay inj hcred h0 (fun a => ?_) (fun e a _ ha _ => ?_) C
-  · have := le_max_left a 0; dsimp only [Time] at *; omega
-  · have := le_max_left a 0
-    have := (hdelay e).2
-    dsimp only [Time] at *
-    exact ⟨by omega, by omega⟩
-
-/-- **The schedule is synchronous** (`PSync 0`) when every delay is below the network bound, which
-exceeds one, and transactions are relayed eagerly. -/
-theorem injectEvents_psync
-    (hcred : ∀ t v o, o ∈ inj t v → ∀ d, Obj.Contains o d → ∀ k r, d.auth = .signed k r →
-      k ∈ rho.sel r)
-    (h0 : 0 ≤ rho.horizon) (hΔ : 1 < E.ΔAC)
-    (hdelay : ∀ e, 0 ≤ delay e ∧ delay e < E.ΔAC)
-    (htx : (rho.injectRun delay inj).EagerTxDelivery) :
-    (rho.injectRun delay inj).log.PSync (rho.injectRun delay inj).point 0 := by
-  let r := rho.injectRun delay inj
-  have hF : r.faultyAt = rho.faultyAt := withEvents_faultyAt _ _
-  have hms := rho.injectEvents_arrives delay inj hcred h0 hΔ hdelay
-    (fun m => ¬ (rho.injectRun delay inj).log.slow m)
-  rw [show (rho.injectRun delay inj).point = rho.point from withEvents_point _ _] at hms ⊢
-  have htx' := eagerTxDelivery_iff.mp htx
-  rw [hF, show r.submit = rho.submit from congrArg EnvPoint.submit (withEvents_point _ _)] at htx'
-  refine ⟨hms, ?_⟩
-  intro u x τ hτ hu hua hx w a hτa _ _ hw haw
-  have hle : τ ≤ max a 0 + E.ΔAC - 1 := by
-    have := le_max_left a 0; dsimp only [Time] at *; omega
-  exact ⟨_, hτ.trans hle, le_rfl, htx' u x τ hτ hu hua hx w _ hle hw
-    (haw _ (by have := le_max_left a 0; dsimp only [Time] at *; omega) le_rfl)⟩
-
 end Run
 
 end Consensus.Model

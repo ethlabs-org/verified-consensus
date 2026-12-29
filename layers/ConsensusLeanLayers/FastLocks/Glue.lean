@@ -28,7 +28,7 @@ theorem FastWorks.claims (f : FastWorks) (h : ChainWorks) (hl : SlowLocks) (hf :
     let Λ : Locks V B := 
       { writes := (slowLocks k).and (fastLocks size committee last), moves := moves }
     let P := simple size Λ b
-    let few := ∀ s, 2 * size s (r.others s) < size s (committee s)
+    let few := Chain.FewOthers size committee r.others
     Λ.Lowers → (few → r.Follows P → Λ.Keeps r P) → r.Follows P →
       (r.outcome P).Guarantees k k (recovers := False) (outages := few) := by
   intro Λ P few hm hk hr

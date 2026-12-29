@@ -66,9 +66,10 @@ tasks), `docs/roadmap.md` (milestones and their status) and `docs/decisions.md` 
   compared with the reference), recorded as a line `Fidelity read-back: PASS` in its commit message, which
   `scripts/review-boundary.sh` requires of every non-merge commit that changes a file under `[checks] readback_paths`
   (the statement and spec files of `trusted_paths`); the snapshots (step 4) are regenerated and committed.
-- **The layered model** (`layers/`) is not certified and blocks no change: do not repair it as part of a change of the
-  library. Its generic layer serves Goldilocks, Simplex and the longest chain. A change of it has to work for all three, never
-  by a weaker claim of one of them, a private copy or an exception (`layers/DESIGN.md`).
+- **The layered model** (`layers/`) proves the certified theorems, since `Solution` imports it. A change of the library that
+  breaks it breaks them, so repair the layers in the same change. Its generic layer serves Goldilocks,
+  Simplex and the longest chain. A change of it has to work for all three, never by a weaker claim of one of them, a private
+  copy or an exception (`layers/DESIGN.md`).
 - **Check infrastructure** (`scripts/**`, `.github/**`, the lakefile) is not on the trusted surface: a change to
   what a trust check checks comes with fixtures that show the new verdicts; a pure speedup shows that every
   check's verdict is unchanged (the same pass/fail on the fixtures; `TRUST.md`).
@@ -84,9 +85,8 @@ tasks), `docs/roadmap.md` (milestones and their status) and `docs/decisions.md` 
   classes export their bodies anyway (not checked): use them for notation-like definitions only.
 - **Where a new lemma goes:** a new public declaration changes its module's interface and rebuilds every
   importer. Put a helper that only a new file needs into that file (or into a new module importing what it
-  needs), not into a widely imported module: of 40 replayed main commits, the 4 that added a helper to
-  `AC/Steps/Nodes`, `AC/Steps/Core` or `Compose/Sleepy/Served` rebuilt 136–164 modules each (3 min on 4
-  cores), 62% of the rebuild time of all 40; the median commit rebuilt in 9 s (`docs/notes/build-speed.md`).
+  needs), not into a widely imported module: of 40 replayed main commits, the 4 that added a helper to such a
+  module rebuilt 136–164 modules each (3 min on 4 cores), 62% of the rebuild time of all 40; the median commit rebuilt in 9 s (`docs/notes/build-speed.md`).
   If the helper needs a hub's private lemmas, move those lemmas to the hub's internal module instead
   of adding the helper to the hub.
 - **Unfinished proofs:** no `sorry` and no axiom on `main`: every declaration of the library, `Solution` and the

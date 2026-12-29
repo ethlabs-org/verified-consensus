@@ -1,6 +1,6 @@
 module
 public import ConsensusLeanLayers.Combined.TodayEpbsQuick
-public import ConsensusLeanLayers.Combined.TodayRecovery
+public import ConsensusLeanLayers.Optimistic.Recovery
 
 @[expose] public section
 
@@ -35,8 +35,8 @@ def Recovers (V B : Type) [PartialOrder B] [OrderBot B] (onPayload : B → Prop)
       let G := protocol slot rank k c committee (fun v t => (K v t).limits f) r P q
       let o := heeding (q.outcome G r) r P
       Runs k c committee slot rank r P f justified K honest q → (∀ s, (committee s).Nonempty) →
-        (∀ s ≥ g, 2 * (r.others s).ncard < (committee s).ncard) →
-        3 * {v | f.Offends v}.ncard < Nat.card V → Today.Renewed f G r g H a (o := o) →
+        Today.FewOthers committee r g →
+        3 * {v | f.Offends v}.ncard < Nat.card V → Optimistic.Renewed f G q r g H a o →
           Today.Recovered f G r a (o := o) ∧ q.Safe o 1 a ∧ q.Live G.size committee o 1 (a + 1)
 
 /-- **Payloads get in again**, from the slot of the renewal on. Goldilocks has no such claim. -/
@@ -50,8 +50,8 @@ def PayloadsReturn (V B : Type) [PartialOrder B] [OrderBot B] (onPayload : B →
       let G := protocol slot rank k c committee (fun v t => (K v t).limits f) r P q
       let o := heeding (q.outcome G r) r P
       Runs k c committee slot rank r P f justified K honest q → (∀ s, (committee s).Nonempty) →
-        (∀ s ≥ g, 2 * (r.others s).ncard < (committee s).ncard) →
-        3 * {v | f.Offends v}.ncard < Nat.card V → Today.Renewed f G r g H a (o := o) →
+        Today.FewOthers committee r g →
+        3 * {v | f.Offends v}.ncard < Nat.card V → Optimistic.Renewed f G q r g H a o →
           PayloadIn G r P (o := o) (g := a)
 
 end Consensus.Layers.TodayEpbsQuick

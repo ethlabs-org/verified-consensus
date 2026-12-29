@@ -1,6 +1,7 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.TraceDefs
 public import ConsensusLeanLayers.Combined.TodayCallsConfirm
+public import ConsensusLeanLayers.Finality.ByChain
 public import ConsensusLeanLayers.Slots.TodayRun
 
 @[expose] public section
@@ -27,19 +28,27 @@ open Consensus Model Shape Blocks Goldilocks Goldilocks.AsChainShape Goldilocks.
 variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} (S : Setup)
   (rho : Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V)
 
-/-- **The runs that this is about**: they follow the rules, no signature is forged and no two
-observed headers have one digest. The quorums are today's. Optimistic confirmation is `on` or off,
-and off if nothing is said. With it on, a single vote must not be three quarters of a committee
-(`Optimistic.Assumed.many`). -/
-structure Clean (on : Bool := false) : Prop where
+/-- **The runs that the link is about**: they follow the rules, no signature is forged and no two
+observed headers have one digest. Nothing is said about the quorums. Optimistic confirmation is `on`
+or off, and off if nothing is said. -/
+structure Faithful (on : Bool := false) : Prop where
   valid : rho.StructuralValid
   signed : ¬ rho.Forgery
   digests : ¬ rho.HashCollision
-  quorum : S.Stock
   optimistic : S.optimistic = on
-  many : on = true → 2 ≤ S.vote.committeeSize (pubOf E)
+
+/-- **The runs for a fixed validator set**: also, the quorums are the stock ones. -/
+structure Clean (on : Bool := false) : Prop extends Faithful S rho on where
+  quorum : S.Stock
+
+instance {on : Bool} : Coe (Clean S rho on) (Faithful S rho on) := ⟨Clean.toFaithful⟩
 
 /-! ## Blocks -/
+
+/-- **The quorum rule of the engine**, read off its chains: enough voted for a block, if some chain
+counted these votes as a quorum (`Record.byChain`). For a fixed set these are two thirds of all. -/
+abbrev counts [Ordered S rho hn] : Name S rho hn → Set V → Prop :=
+    (text S rho hn).record.byChain Reading.tested
 
 /-- **Names form a valid tree.** -/
 def BlocksValid (on : Bool := false) : Prop := Clean S rho on →
@@ -108,15 +117,15 @@ end Agree
 /-! ## One call -/
 
 /-- **The nodes start alike.** -/
-def StartAgrees (on : Bool := false) : Prop := ∀ [Ordered S rho hn] (c W η : Time), Clean S rho on →
-  ∀ v, Agree c W η ((simTraceAt S rho hn).state (rho.ownKey v) 0) 0
+def StartAgrees (on : Bool := false) : Prop := ∀ [Ordered S rho hn] (c W η : Time),
+  Faithful S rho on → ∀ v, Agree c W η ((simTraceAt S rho hn).state (rho.ownKey v) 0) 0
     ((run S rho hn c W η on).state v 0)
 
 /-- **One call keeps them in agreement**, for each kind of call. `m` is any node that agrees with
 the engine's node before the call. -/
 structure CallsAgree (on : Bool := false) : Prop where
   /-- Taking a block is two cuts: the finality part takes it, then the chain part may vote. -/
-  block : ∀ [Ordered S rho hn] (c W η : Time), Clean S rho on → ∀ v T k B,
+  block : ∀ [Ordered S rho hn] (c W η : Time), Faithful S rho on → ∀ v T k B,
     ∀ m : TodayCalls.State (protocol S rho hn c W η on),
     InStep S rho hn v T k → (simTraceAt S rho hn).AcceptAt (rho.ownKey v) k B →
       Agree c W η ((simTraceAt S rho hn).state (rho.ownKey v) k) T m →
@@ -124,7 +133,7 @@ structure CallsAgree (on : Bool := false) : Prop where
           ((.block ⟨B.root⟩ :: callsOf S rho hn (k + 1)).foldl (TodayCalls.State.take T) m)
   /-- Any call but a tick and those for a block. Of these only a vote that comes in and a restart do
   something, and the vote may make the node vote. -/
-  other : ∀ [Ordered S rho hn] (c W η : Time), Clean S rho on → ∀ v T k,
+  other : ∀ [Ordered S rho hn] (c W η : Time), Faithful S rho on → ∀ v T k,
     ∀ m : TodayCalls.State (protocol S rho hn c W η on),
     InStep S rho hn v T k → (∀ B, ¬ (simTraceAt S rho hn).AcceptAt (rho.ownKey v) k B) →
       (∀ ℓ, (simTraceAt S rho hn).label k = some (.ac ℓ) →
@@ -134,7 +143,7 @@ structure CallsAgree (on : Bool := false) : Prop where
             ((callsOf S rho hn k).foldl (TodayCalls.State.take T) m)
   /-- The tick at the end of step `T` is what a node does then. A vote that it casts comes to it as
   the first call of the next step. -/
-  tick : ∀ [Ordered S rho hn] (c W η : Time), Clean S rho on → ∀ v T k,
+  tick : ∀ [Ordered S rho hn] (c W η : Time), Faithful S rho on → ∀ v T k,
     ∀ m : TodayCalls.State (protocol S rho hn c W η on), ∀ ℓ,
     (simTraceAt S rho hn).CallAt (rho.ownKey v) k (.ac ℓ) → ℓ.call = .tick →
       (simTraceAt S rho hn).time k = time E T →
@@ -147,25 +156,25 @@ structure CallsAgree (on : Bool := false) : Prop where
 /-- **The nodes agree whenever the rules read them.** -/
 structure ReadsAgree (on : Bool := false) : Prop where
   /-- When a node proposes. -/
-  proposing : ∀ [Ordered S rho hn] (c W η : Time), Clean S rho on → ∀ v T k ℓ,
+  proposing : ∀ [Ordered S rho hn] (c W η : Time), Faithful S rho on → ∀ v T k ℓ,
     (simTraceAt S rho hn).CallAt (rho.ownKey v) k (.ac ℓ) → ℓ.call = .proposal →
       (simTraceAt S rho hn).time k = time E T →
         Agree c W η ((simTraceAt S rho hn).state (rho.ownKey v) k) T
           ((run S rho hn c W η on).state v T)
   /-- After it has counted a slot. -/
-  counting : ∀ [Ordered S rho hn] (c W η : Time), Clean S rho on → ∀ v s k ℓ,
+  counting : ∀ [Ordered S rho hn] (c W η : Time), Faithful S rho on → ∀ v s k ℓ,
     (simTraceAt S rho hn).CallAt (rho.ownKey v) k (.ac ℓ) → ℓ.call = .tick →
       (simTraceAt S rho hn).time k = time E (4 * s + 6) →
         Agree c W η ((simTraceAt S rho hn).state (rho.ownKey v) (k + 1)) (4 * s + 6)
           ((run S rho hn c W η on).state v (4 * s + 6))
   /-- When it votes: its locks have moved, and its own vote is not yet among the votes. -/
-  voting : ∀ [Ordered S rho hn] (c W η : Time), Clean S rho on → ∀ v s k ℓ,
+  voting : ∀ [Ordered S rho hn] (c W η : Time), Faithful S rho on → ∀ v s k ℓ,
     (simTraceAt S rho hn).CallAt (rho.ownKey v) k (.ac ℓ) → ∀ e ∈ ℓ.emits, e.msg.slot = s + 1 →
       Agree c W η { (simTraceAt S rho hn).state (rho.ownKey v) k with ac := e.readPoint }
         (4 * s + 5) ((run S rho hn c W η on).voting v s)
   /-- When it signs. It has taken its own block and its own vote of this time, which are the first
   calls of the next step here. -/
-  signing : ∀ [Ordered S rho hn] (c W η : Time), Clean S rho on → ∀ v T k ℓ,
+  signing : ∀ [Ordered S rho hn] (c W η : Time), Faithful S rho on → ∀ v T k ℓ,
     (simTraceAt S rho hn).CallAt (rho.ownKey v) k (.ac ℓ) → ℓ.call = .toFG →
       (simTraceAt S rho hn).time k = time E T →
         let r := run S rho hn c W η on
@@ -178,15 +187,15 @@ structure ReadsAgree (on : Bool := false) : Prop where
 /-- **What the rules assume of messages**, and of sleep. The look-ahead covers the 4 delays from the
 read of the voters to the count. With a look-back this covers the 2 delays before the read. -/
 structure Messages (on : Bool := false) : Prop where
-  sleeps : ∀ [Ordered S rho hn] (c W η : Time), Clean S rho on →
+  sleeps : ∀ [Ordered S rho hn] (c W η : Time), Faithful S rho on →
     let r := run S rho hn c W η on
     ∀ v t, ¬ r.up v t → r.own v t = none ∧
       (r.calls v (t + 1) = [] ∧ ¬ r.up v (t + 1) ∨ ∃ l, r.calls v (t + 1) = .restart :: l)
-  genuine : ∀ [Ordered S rho hn] (c W η : Time), Clean S rho on → 4 * E.ΔAC ≤ W →
+  genuine : ∀ [Ordered S rho hn] (c W η : Time), Faithful S rho on → 4 * E.ΔAC ≤ W →
     (η ≤ 0 ∨ 2 * E.ΔAC ≤ η) → let r := run S rho hn c W η on
     ∀ v t s x X, t ≤ 4 * s + 6 → .vote s x X ∈ r.calls v t →
       (x ∈ r.voters s ∨ x ∈ r.others s) ∧ (x ∈ r.voters s → X = r.vote s x)
-  unforged : ∀ [Ordered S rho hn] (c W η : Time), Clean S rho on →
+  unforged : ∀ [Ordered S rho hn] (c W η : Time), Faithful S rho on →
     let r := run S rho hn c W η on
     ∀ v t b, r.own v t = some b ∨ .block b ∈ r.calls v t → ∀ u ∈ r.honest, ∀ p,
       (u, p) ∈ (text S rho hn).record.leaving b → ∃ t' < t, p ∈ r.signs u t'
@@ -204,7 +213,7 @@ def EngineRuns (on : Bool := false) : Prop := ∀ c W η : Time, Clean S rho on 
 
 /-- **A good slot of the world is a good slot of the run**, if its votes are due before the run
 ends. So today's situations give good slots (`Map`). -/
-def GoodRead (on : Bool := false) : Prop := ∀ [Ordered S rho hn] (c W η : Time), Clean S rho on →
+def GoodRead (on : Bool := false) : Prop := ∀ [Ordered S rho hn] (c W η : Time), Faithful S rho on →
   let r := run S rho hn c W η on; let w := today S rho c W η
   ∀ s, w.time s 2 ≤ rho.horizon →
     (∀ d ≤ 6, w.time s d ≤ rho.horizon → r.upTo s d = w.up s d) ∧

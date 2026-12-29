@@ -37,10 +37,6 @@ theorem optimistic_pool_eq (A : ACState sp.n) (Φ : Frm sp.n FGP) (t : Time) :
   rw [optimisticConfirmation_state]
   rfl
 
-theorem admitVote_blockStamp (A : ACState sp.n) (t : Time) (v : Vote sp.n) :
-    (admitVote sp A t v).blockStamp = A.blockStamp := by
-  rw [admitVote_state]
-
 /-- The pool invariant of A0.1: the slot-`σ` pool holds slot-`σ` votes, at most two distinct
 ones per validator. -/
 private def PoolOK (p : Nat → List (Vote sp.n)) : Prop :=

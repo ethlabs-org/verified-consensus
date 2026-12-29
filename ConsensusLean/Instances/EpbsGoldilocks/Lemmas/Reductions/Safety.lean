@@ -60,44 +60,6 @@ private theorem restrict_extends_to_retained {r : (epbsSystem ep V).Run} (clean 
   obtain ⟨he, A, hA, hroot⟩ := go
   exact ⟨he, eraseBlock A, ⟨A, hA, rfl⟩, hroot⟩
 
-/-- A proposal covered by the refined tip is in the actual confirmed read. -/
-theorem confirmed_proposal_onChain (localRead : LocalReadPoint ep V)
-    {r : (epbsSystem ep V).Run} (clean : CleanRun r) {i : Nat}
-    {B : Beacon (Fintype.card V)} (proposal : Proposed ep r i B)
-    {v : V} {t : Time} (ready : ReadyRead ep r v t)
-    (he : RunExtends r ⟨B.root, .pending⟩ (confirmedRead r v t)) :
-    ∃ status, OnChain ep r .confirmed v t B status := by
-  let j := ((epbsSystem ep V).trace r).endCut t
-  let L := Reads.atCut r v j
-  let Φ : Frame (Fintype.card V) := ⟨eraseBlock '' L.node.fg.tree, eraseBlock L.node.fg.F, ∅⟩
-  have hi := ready.honestEndCut
-  obtain ⟨he, A, ⟨D, hD, rfl⟩, hDB⟩ := restrict_extends_to_retained clean hi
-    (localRead.held r clean.1 v j hi) he
-  obtain ⟨o, ho, item, hm, ha, heq⟩ := proposal.2
-  have hg : B.root ≠ ep.genesisRoot := by
-    rw [heq]
-    change Wire.taggedRoot ep.genesisRoot (r.2.hash item) ≠ ep.genesisRoot
-    unfold Wire.taggedRoot
-    split <;> omega
-  have hsend : r.2.releases (r.2.key B.proposer) o (evtTime r i) := by
-    rw [proposed_time proposal]
-    exact ⟨i, Or.inl proposal.1, ho⟩
-  have hwire : WireProposal ep r B :=
-    ⟨r.2.key B.proposer, evtTime r i, o, Or.inl hsend, o,
-      by rw [Model.Obj.parts_eq]; exact List.mem_cons_self, item, hm, ha, heq⟩
-  change (eraseBlock D).root = B.root at hDB
-  have hident := Family.wire_proposal_unique r clean.1 clean.2
-    (fg_wireProposal r v j ⟨D, hD, rfl⟩ (fun hg' => hg (hDB.symm.trans hg'))) hwire hDB
-  have hhold : ∀ C ∈ Φ.tree, C ∈ L.node.ac.blocks.map Prod.fst := by
-    rintro _ ⟨C, hC, rfl⟩
-    exact eraseBlock_mem_retained r v j hC
-  have he' : Extends Φ ⟨(eraseBlock D).root, .pending⟩ (confirmedReadAtCut r v j) := by
-    rw [hDB]; exact he
-  have hE := mem_refinedPath_of_extends hhold (Family.retained_headers r v j).2
-    (show eraseBlock D ∈ Φ.tree from ⟨D, hD, rfl⟩) he'
-  obtain ⟨status, _, hm⟩ := hE
-  exact ⟨status, hident ▸ hm⟩
-
 private theorem retained_parent_common {r : (epbsSystem ep V).Run} (clean : CleanRun r)
     {v w : V} {j k : Nat} (hj : HonestCut r v j) (hk : HonestCut r w k) :
     let xs := (Reads.atCut r v j).node.ac.blocks.map Prod.fst

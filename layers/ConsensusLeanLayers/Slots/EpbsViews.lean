@@ -70,7 +70,7 @@ private theorem declOf_mem {n : Nat} {C : Beacon n} {s : Nat} (hs : C.slot = s +
   simp only [Finset.mem_filter, Finset.mem_inter, Nat.add_right_cancel_iff, and_self]
 
 /-- A block as a proposal, for a block that an honest node held. -/
-theorem proposal_eq (hc : Clean r) {A : Beacon (Fintype.card V)} (hA : A ∈ HonestBlocks r) : proposal (⟨A.root⟩ : Name r) =
+theorem proposal_eq (hc : Faithful r) {A : Beacon (Fintype.card V)} (hA : A ∈ HonestBlocks r) : proposal (⟨A.root⟩ : Name r) =
     (let ballot := fun y : HeadVote (Fintype.card V) => ((r.2.key y.signer, target r (A.slot - 1) y.target) : V × Spot r)
     let held := {y | y ∈ A.acPayload.heads.held ∧ y.slot + 1 = A.slot}
     { block := ⟨⟨A.root⟩, .open⟩
@@ -125,7 +125,7 @@ theorem counts_iff (h : Good t m) {s : Nat} (ht : t < time r (4 * s + 6)) {y : H
     exact ⟨a, List.mem_map.2 ⟨_, ha, rfl⟩, b, List.mem_map.2 ⟨_, hb, rfl⟩, fun e => hne (e ▸ rfl), h1.trans hs.symm, h2.trans hs.symm, (r.2.key.injective g1).symm, (r.2.key.injective g2).symm⟩
 
 /-- **The votes that a node uses when it votes in slot `s + 1`** are those of the level: its votes from before the freeze, and those of the one proposal. -/
-theorem sameViews [Ordered r] (hc : Clean r) (h : Good t m) {s : Nat} (hs : (params r).slot t = s + 1) (ht : t < EpbsRun.time r (4 * s + 6)) (time : Nat) :
+theorem sameViews [Ordered r] (hc : Faithful r) (h : Good t m) {s : Nat} (hs : (params r).slot t = s + 1) (ht : t < EpbsRun.time r (4 * s + 6)) (time : Nat) :
     let cut := ETime.of (freeze (params r) (s + 1))
     let taken := {x : Proposal V (Spot r) × V × Spot r | m.offers (s + 1) = {x.1} ∧ m.lone (s + 1) ∧ x.2 ∈ x.1.votes.all ∧ (x.2 ∈ m.heads s ∨ x.2.1 ∈ votedTwice (m.heads s))}
     EpbsRules.SameVotes Slots.Name.root r.2.key.symm m.fg.toFrame
@@ -323,7 +323,7 @@ theorem up_mono [Ordered r] (c W η : Time) (hv : (epbsSystem ep V).Valid r) (s 
     exact .inl ⟨⟨fun hf => E.honest (r.2.point.faultyAt_mono hk hf), fun u a b => E.awake u a (b.trans hk)⟩, hk.trans (Family.cutTime_succ_mem hv (List.getElem?_eq_some_iff.1 hev).1).2⟩
 
 /-- **The moment at which a node votes** in slot `s + 1`, or would vote: it is in order, and the node has kept all since the freeze. A node that votes early may fall asleep right after. -/
-theorem vote_moment (hc : Clean r) (c W η : Time) [Ordered r] {v : V} {s : Nat} (hv : v ∈ (run r c W η).up s 5) :
+theorem vote_moment (hc : Faithful r) (c W η : Time) [Ordered r] {v : V} {s : Nat} (hv : v ∈ (run r c W η).up s 5) :
     ∃ t, Good t (EpbsRun.at r v (4 * s + 5)) ∧ (params r).slot t = s + 1 ∧ t ≤ EpbsRun.time r (4 * s + 5) ∧
       Stores (n := Fintype.card V) (EpbsRun.time r (4 * s + 3) ≤ ·) (atTick r v (4 * s + 3)).ac (EpbsRun.at r v (4 * s + 5)).ac ∧ Pools (n := Fintype.card V) (EpbsRun.time r (4 * s + 3) ≤ ·) (atTick r v (4 * s + 3)).ac (EpbsRun.at r v (4 * s + 5)).ac := by
   have hx := hc.exec
@@ -355,7 +355,7 @@ theorem vote_moment (hc : Clean r) (c W η : Time) [Ordered r] {v : V} {s : Nat}
     exact ((lt_cut hx he).1 hk).elim le_of_lt fun h => h.1.le
 
 /-- **The votes that a node uses when it votes** in slot `s + 1` are those of the level. `b` says what nodes do with proposals: they take votes from the only one. -/
-theorem vote_votes (hc : Clean r) (c W η : Time) [Ordered r] {v : V} {s : Nat} (hv : v ∈ (run r c W η).up s 5) {b : Chain.Ballot V (Spot r)}
+theorem vote_votes (hc : Faithful r) (c W η : Time) [Ordered r] {v : V} {s : Nat} (hv : v ∈ (run r c W η).up s 5) {b : Chain.Ballot V (Spot r)}
     (hb : ∀ S, b.takes (s + 1) v S = {Q | S = {Q} ∧ (mail r).lone v (4 * (s + 1) + 1)}) : ∃ t, (params r).slot t = s + 1 ∧
       let m := EpbsRun.at r v (4 * s + 5)
       Good t m ∧ t ≤ EpbsRun.time r (4 * s + 5) ∧ EpbsRules.SameVotes Slots.Name.root r.2.key.symm m.fg.toFrame ((run r c W η).view b v s) (AC.views (params r) m.ac m.fg.toFrame t false) (target r s) := by

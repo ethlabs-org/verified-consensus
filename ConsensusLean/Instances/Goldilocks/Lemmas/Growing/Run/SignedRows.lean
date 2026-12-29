@@ -33,11 +33,6 @@ def RunTrace.SignedRow (tr : RunTrace A) (H : Time → Set (Fin P.n)) (y : Fin P
   ∃ Z ∈ (tr.state y i).fg.tree, (tr.state y i).fg.Anc Z W ∧ ∃ a ∈ Z.fgPayload, R a ∧
     ∃ j < i, tr.SignAt a.val j a ∧ a.val ∈ H (tr.time j)
 
-theorem RunTrace.signedRow_iff {y : Fin P.n} {i : Nat} {W : A.Blk} {R : FG.Att P.n → Prop} :
-    tr.SignedRow H y i W R ↔
-      ∃ Z ∈ (tr.state y i).fg.tree, (tr.state y i).fg.Anc Z W ∧ ∃ a ∈ Z.fgPayload, R a ∧
-        ∃ j < i, tr.SignAt a.val j a ∧ a.val ∈ H (tr.time j) := by rfl
-
 /-- The FG projection of a run holds the FG states of its nodes while they are honest. -/
 def RunTrace.StoresFG (tr : RunTrace A) (H : Time → Set (Fin P.n)) : Prop :=
   ∀ y i t, 0 ≤ t → (∀ q < i, tr.time q ≤ t) → y ∈ H t → tr.projFG.store y i = (tr.state y i).fg
@@ -186,38 +181,6 @@ theorem certRows (h : FaultyFail tr H b)
       (tr.state y i).fg.CertRows fun a => ∃ j < i, tr.SignAt a.val j a ∧ a.val ∈ H (tr.time j) :=
   ⟨RunTrace.storesFG_iff.1 hst y i t ht hi hy ▸ reachable hr ht hi hy,
     fun _ hW _ _ _ _ hd hQ hv => h.signedRow hr hst ht htb hi hy hW hd hQ hv⟩
-
-/-- A held chain has left each height below its own with a row of that height. -/
-theorem height_row (h : FaultyFail tr H b)
-    (hr : Growing.FGLocalRun A.genesisPayload H U tr.projFG) (hst : tr.StoresFG H)
-    (ht : 0 ≤ t) (htb : t ≤ b) (hi : ∀ q < i, tr.time q ≤ t) (hy : y ∈ H t)
-    {X : A.Blk} (hX : X ∈ (tr.state y i).fg.tree) {k : Nat} (h1 : 1 ≤ k)
-    (hlt : k < ((tr.state y i).fg.σ X.root).h) : tr.SignedRow H y i X fun a => a.h = k := by
-  obtain ⟨hR, hG⟩ := h.certRows hr hst ht htb hi hy
-  obtain ⟨-, -, -, -, Y, hY, hYX, a, ha, hGa, hah, -⟩ := hG.left hR hX h1 hlt
-  exact ⟨Y, hY, hYX, a, ha, hah, hGa⟩
-
-/-- A held chain has left the height of `E` with a row on the entry of `E`. -/
-theorem left_row (h : FaultyFail tr H b)
-    (hr : Growing.FGLocalRun A.genesisPayload H U tr.projFG) (hst : tr.StoresFG H)
-    (ht : 0 ≤ t) (htb : t ≤ b) (hi : ∀ q < i, tr.time q ≤ t) (hy : y ∈ H t)
-    {E W : A.Blk} (hE : E ∈ (tr.state y i).fg.tree) (hW : W ∈ (tr.state y i).fg.tree)
-    (hEW : (tr.state y i).fg.Anc E W)
-    (hlt : ((tr.state y i).fg.σ E.root).h < ((tr.state y i).fg.σ W.root).h) :
-    tr.SignedRow H y i W fun a =>
-      a.h = ((tr.state y i).fg.σ E.root).h ∧ a.T = ((tr.state y i).fg.σ E.root).Th :=
-  have hG := h.certRows hr hst ht htb hi hy
-  hG.2.left_row hG.1 hE hW hEW hlt
-
-/-- The cached justified and finalized blocks are genesis or have a target vote. -/
-theorem cache_row (h : FaultyFail tr H b)
-    (hr : Growing.FGLocalRun A.genesisPayload H U tr.projFG) (hst : tr.StoresFG H)
-    (ht : 0 ≤ t) (htb : t ≤ b) (hi : ∀ q < i, tr.time q ≤ t) (hy : y ∈ H t) :
-    ∀ X ∈ ({(tr.state y i).fg.J, (tr.state y i).fg.F} : Set A.Blk), X.root = P.genesisRoot ∨
-      ∃ W ∈ (tr.state y i).fg.tree,
-        tr.SignedRow H y i W fun a => a.T = X.root ∧ a.timeout = false :=
-  have hG := h.certRows hr hst ht htb hi hy
-  hG.2.cache_row hG.1
 
 end FaultyFail
 

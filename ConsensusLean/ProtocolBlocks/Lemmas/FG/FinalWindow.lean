@@ -3,12 +3,11 @@ public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.FG.Store.Handle
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Healing.AC
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Healing.Run
 public import ConsensusLean.Milestones.TimelyLeaders
-public import ConsensusLean.ProtocolBlocks.Lemmas.Arithmetic.DrainTime
+public import ConsensusLean.ProtocolBlocks.Lemmas.AC.Schedule
 import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.ProtocolBlocks.Lemmas.Common.Order
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Client
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Progress
-import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.HealingCut
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Replay
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Certificates
@@ -38,30 +37,6 @@ open Consensus.Goldilocks
 open Goldilocks.AC (ACParams gbar)
 
 variable {sp : ACParams}
-
-/-- **The slot of an anchor after the drain.** With the reset after the reset cut,
-`c_z(g) < a`, and the drain of `a` by the anchor's slot time, `drainTime a ≤ t_s`:
-`slot a + 2k + 5 ≤ s` and `ḡ + 4Δ ≤ t_s`. -/
-theorem drained_anchor_slot {g a : Time} {s : Nat} (hca : Healing.cutZ sp.toParams g < a)
-    (hR : drainTime sp a ≤ sp.ts s) :
-    sp.slot a + 2 * sp.k + 5 ≤ s ∧ gbar g + 4 * sp.Δ ≤ sp.ts s := by
-  have hΔ := sp.toParams.hΔ
-  have hcz := ProtocolBlocks.lt_cutZ sp g
-  have ha0 : 0 ≤ a := by
-    have : 0 ≤ gbar g := le_max_right g 0
-    linarith
-  have hau : sp.slot a + 2 * sp.k + 5 ≤ s := by
-    rw [drainTime_eq] at hR
-    exact_mod_cast (ProtocolBlocks.ts_le_iff sp).1 hR
-  refine ⟨hau, ?_⟩
-  have ha' : a < sp.ts ((sp.slot a : Int) + 1) := not_le.1 fun h => by
-    have := (ProtocolBlocks.ts_le_iff_le_slot sp ha0 _).1 h
-    omega
-  have hle : sp.ts ((sp.slot a : Int) + 2) ≤ sp.ts s := (ProtocolBlocks.ts_le_iff sp).2 (by omega)
-  have hgap : sp.ts ((sp.slot a : Int) + 2) = sp.ts ((sp.slot a : Int) + 1) + 4 * sp.Δ := by
-    simp only [ACParams.ts]; ring
-  rw [hgap] at hle
-  linarith
 
 end Consensus.ProtocolBlocks
 

@@ -26,24 +26,7 @@ namespace Consensus.EpbsGoldilocks.Compat
 
 variable {n : Nat}
 
-/-- **A half quorum contains an honest signer** when strictly fewer than half of the
-committee's seats are faulty. -/
-theorem half_quorum_honest {K S F : Finset (Fin n)} {c : Nat} (hS : S ⊆ K)
-    (hc : c ≤ 2 * S.card) (hF : 2 * (K ∩ F).card < c) : ∃ k ∈ S, k ∉ F := by
-  classical
-  by_contra h
-  push Not at h
-  have := Finset.card_le_card (fun k hk => Finset.mem_inter.mpr ⟨hS hk, h k hk⟩ :
-    S ⊆ K ∩ F)
-  omega
-
 variable {Φ : Frame n}
-
-/-- **A common counted ballot makes two targets comparable.** -/
-theorem comparable_of_common (hRoot : Set.InjOn (fun B : Beacon n => B.root) Φ.tree)
-    {x y : Node} {b : HeadVote n} (hx : Extends Φ x b.target) (hy : Extends Φ y b.target) :
-    Extends Φ x y ∨ Extends Φ y x :=
-  extends_total hRoot hx hy
 
 open Classical in
 /-- Every actual signer of `x` has a held ballot extending `x` whose root is in the frame. -/
@@ -85,39 +68,6 @@ namespace AC
 open Goldilocks.AC (ACParams)
 
 variable {sp : ACParams} {A : State sp.n} {Φ : Frame sp.n} {t : Time}
-
-open Classical in
-/-- **Unlock against a supported or equivocated target.** When signers of at least half the
-committee are each an equivocator in the unlock view or have a resolved ballot above `b` there,
-every older lock is moved onto `b`'s line. The resolved-support alternative is the step at which
-an optimistic lock's held count must be resolved at the reader. -/
-theorem unlock_comparable_of_opposed (hRoot : Set.InjOn (fun B : Beacon sp.n => B.root) Φ.tree)
-    {V : Declaration sp.n Node} {batch : Nat} {b : Node}
-    (hFb : Extends Φ ⟨Φ.F.root, .pending⟩ b) (H : Finset (Fin sp.n))
-    (hH : sp.committeeSize ≤ 2 * H.card)
-    (hVotes : ∀ k ∈ H, k ∈ V.participants ∧
-      (1 < (V.held.filter fun (v : HeadVote sp.n) => v.signer = k).card ∨
-        ∃ v ∈ V.support, v.signer = k ∧ Extends Φ b v.target))
-    {l : Lock} (hl : l ∈ (unlock sp A Φ t V batch).locks) (hs : l.slot < batch) :
-    Extends Φ b l.target ∨ Extends Φ l.target b := by
-  classical
-  obtain ⟨l₀, -, hslot, -, -, -, hmove⟩ := unlock_locks hl
-  rcases hmove (hslot ▸ hs) with h | ⟨x, hxe, -, -, hcount⟩
-  · rw [h]; exact Or.inr hFb
-  rw [hxe]
-  by_contra hx
-  push Not at hx
-  have hsub : H ⊆ V.participants.filter fun i =>
-      1 < (V.held.filter fun (v : HeadVote sp.n) => v.signer = i).card ∨
-        ∃ v ∈ V.support, v.signer = i ∧
-        ¬Extends Φ x v.target ∧ ¬Extends Φ v.target x := by
-    intro k hk
-    obtain ⟨hp, he | ⟨v, hv, rfl, hbv⟩⟩ := hVotes k hk
-    · exact Finset.mem_filter.mpr ⟨hp, Or.inl he⟩
-    · exact Finset.mem_filter.mpr ⟨hp, Or.inr ⟨v, hv, rfl,
-        incomparable_of_extends hRoot ⟨hx.1, hx.2⟩ hbv⟩⟩
-  have := Finset.card_le_card hsub
-  omega
 
 end AC
 

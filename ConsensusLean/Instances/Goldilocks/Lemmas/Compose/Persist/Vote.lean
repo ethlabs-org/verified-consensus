@@ -1,8 +1,18 @@
 module
-public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Compose.Persist
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run
-public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Nodes
-public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.LockStore
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.Order
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.Projection
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.GoldilocksAC
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.PoolAt
+public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Provenance
+public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Core
+public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Count
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Confirmation
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.DeclaredVoteTransfer
+import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.ViewFacts
+public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Honest
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.BestChild
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.HeadLock
 
 public section
@@ -24,21 +34,6 @@ section AC
 variable {FGP : Type} {sp : ACParams} {H : Set (Fin sp.n)}
   {U : Set (AC.Blk sp.n FGP)} {tr : AC.GTrace sp FGP}
 
-/-- The state before an honest call is reachable, with a frame and time from which the call is
-lawful. -/
-theorem pre_reachable {ini} (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini) {y : Fin sp.n}
-    (hy : y ∈ H) {i : Nat} {ℓ : ACLabel (goldilocksAC sp FGP)} (hcall : tr.CallAt y i ℓ) :
-    ∃ Φp tp, (goldilocksAC sp FGP).ReachableAtFrom (ini y) y U (tr.state y i) Φp tp ∧
-      tp ≤ tr.time i ∧
-      (goldilocksAC sp FGP).CallOK U Φp (tr.time i) ℓ.call ℓ.frame := by
-  rcases hr.frameLaw y hy i ℓ hcall with ⟨hn, Φ₀, hi, hf, hok⟩ | ⟨j, ℓ', hj, hc', hnb, hok⟩
-  · refine ⟨Φ₀, 0, ?_, hr.time_nonneg i, hok⟩
-    rw [tr.state_of_noCall hn, hr.init y hy]
-    exact .init Φ₀ hi hf
-  · refine ⟨ℓ'.frame, tr.time j, ?_, hr.time_mono hj.le, hok⟩
-    rw [tr.state_of_lastCall hc' hj hnb]
-    exact localRun_reachable hr y hy j ℓ' hc'
-
 -- Test files pass the unused start premise `hini` by position.
 set_option linter.unusedVariables false in
 /-- **An honest vote's head extends `F`** (requirement 1, A0.6), and the vote is cast no
@@ -59,13 +54,6 @@ end AC
 
 variable {sp : ACParams} {tr : GoldilocksTrace sp}
   {H : Set (Fin sp.n)} {proposer : Nat → Fin sp.n}
-
-/-- The frame of an honest AC cut of a run is `fg_to_ac(Σ)` of the node's state. -/
-theorem frame_of_projAC {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)}
-    {ini} (hrun : GoldilocksRun proposer dg H tr ini) {y : Fin sp.n} (hy : y ∈ H) {k : Nat}
-    {ℓ : ACLabel (goldilocksNode sp)} (hc : tr.projAC.CallAt y k ℓ) :
-    ℓ.frame = Node.frame (tr.state y k) :=
-  (hrun.cutLaw y hy k _ (projAC_callAt.mp hc)).1
 
 end Consensus.Goldilocks.Compose
 

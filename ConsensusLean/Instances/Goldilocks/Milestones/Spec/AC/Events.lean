@@ -41,18 +41,6 @@ def CastAt (tr : GTrace sp FGP) (y : Fin sp.n) (i : Nat) (ℓ : ACLabel (goldilo
     (e : Em sp FGP) : Prop :=
   tr.CallAt y i ℓ ∧ e ∈ ℓ.emits
 
-/-- At the vote of emission `e` (a call with frame `ℓ.frame`), `B` is in the viable tree of the
-voter block tree of slot `σ`, or at or below `ℓ.frame.F`. -/
-def ViableAtVote (ℓ : ACLabel (goldilocksAC sp FGP)) (e : Em sp FGP) (σ : Nat)
-    (B : Blk sp.n FGP) :
-    Prop :=
-  B ∈ ℓ.frame.viableTree (voterBlockTree sp e.readPoint ℓ.frame σ) ∨ ℓ.frame.Anc B ℓ.frame.F
-
-/-- Every honest vote of slot `σ` at a cut before `i` extends `B`. -/
-def EarlierVotesExtend (tr : GTrace sp FGP) (H : Set (Fin sp.n)) (U : Set (Blk sp.n FGP))
-    (i σ : Nat) (B : Blk sp.n FGP) : Prop :=
-  ∀ x ∈ H, ∀ j < i, ∀ e, VoteAt tr x j e → e.msg.slot = σ → VoteExtends U e.msg B
-
 /-- The update of slot `s` of `x` runs at cut `i`: `x`'s tick at `t_s + 6Δ`, joined. -/
 def UpdateAt (tr : GTrace sp FGP) (x : Fin sp.n) (i s : Nat)
     (ℓ : ACLabel (goldilocksAC sp FGP)) :
@@ -66,17 +54,6 @@ def ResultAt (tr : GTrace sp FGP) (x : Fin sp.n) (i s : Nat) (C : Blk sp.n FGP)
     (CV : Set (Vote sp.n)) : Prop :=
   ∃ ℓ, UpdateAt tr x i s ℓ ∧ getConfirmation sp (tr.state x i) ℓ.frame s = some C ∧
     CV = fastCounted sp (tr.state x i) ℓ.frame s C
-
-/-- **A fast lock written by the fast test** of the update of slot `s` at cut `i` of `x`, on the
-block `B` the test selects (vetoed or not; over the path blocks no live lock vetoes), with the
-counted votes `CV` (the counted validators are at least half of the committee). -/
-def FastUpdateAt (tr : GTrace sp FGP) (x : Fin sp.n) (i s : Nat) (B : Blk sp.n FGP)
-    (CV : Set (Vote sp.n)) : Prop :=
-  ∃ ℓ C, UpdateAt tr x i s ℓ ∧ getConfirmation sp (tr.state x i) ℓ.frame s = some C ∧
-    deepest ℓ.frame {X | X ∈ confirmationPath sp ℓ.frame C ∧
-      ¬ conflictsWithLock sp (tr.state x i).locks ℓ.frame (tr.time i) X ∧
-      FastTest sp (tr.state x i) ℓ.frame s X} = some B ∧
-    CV = fastCounted sp (tr.state x i) ℓ.frame s B
 
 /-- The states at which the call of `x` at cut `i` (label `ℓ`) runs the optimistic check: after
 the admission of an `on_message` vote, after the receipt of an `on_block` block, and after the
@@ -97,23 +74,10 @@ def OptimisticLockAt (tr : GTrace sp FGP) (x : Fin sp.n) (i s : Nat) (B : Blk sp
     optimisticSelect sp A ℓ.frame (tr.time i) = some B ∧
     CV = {v | v ∈ A.pool s ∧ AncR ℓ.frame B v.head}
 
-/-- A fast lock of slot `s` on `B` with counted votes `CV`, written at cut `i` of `x`, by either
-origin. -/
-def FastLockAt (tr : GTrace sp FGP) (x : Fin sp.n) (i s : Nat) (B : Blk sp.n FGP)
-    (CV : Set (Vote sp.n)) : Prop :=
-  FastUpdateAt tr x i s B CV ∨ OptimisticLockAt tr x i s B CV
-
 /-- `ac_to_fg` at cut `i` of `x` returns `C`. -/
 def ToFGAt (tr : GTrace sp FGP) (x : Fin sp.n) (i : Nat) (ℓ : ACLabel (goldilocksAC sp FGP))
     (C : Blk sp.n FGP) : Prop :=
   tr.CallAt x i ℓ ∧ ℓ.call = .toFG ∧ (acToFG sp (tr.state x i) ℓ.frame (tr.time i)).2 = some C
-
-/-- A fallback source when no fast-lock candidate is available. -/
-def FallbackSourceAt (sp : ACParams) (A : ACState sp.n) (Φ : Frm sp.n FGP) (t : Time)
-    (C : Blk sp.n FGP) : Prop :=
-  ∃ D, sp.deepDepth = some D ∧
-    deepest Φ (toFGCandidates sp A Φ t) = none ∧
-    C ∈ toFGDeepCandidates sp D (getAnchor sp A Φ t) A Φ t
 
 /-- `ac_proposal` at cut `i` of `x` returns a proposal with payload `p`. -/
 def ProposalAt (tr : GTrace sp FGP) (x : Fin sp.n) (i : Nat)

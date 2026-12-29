@@ -88,7 +88,7 @@ theorem done_voted (hv : (epbsSystem ep V).Valid r) {v : V} {i s : Nat} (hi : i 
   exact ite_eq_right fun h6 => h6.elim (fun h6 => h6.2 (h5 h4)) fun h6 => absurd h6.1 (by decide)
 
 /-- **Before its vote** it has confirmed nothing as after it. -/
-theorem done_fresh (hc : Clean r) {v : V} {i s : Nat} (hi : i ≤ r.2.events.length) (hs : step r i / 4 = s) (h : (cutAt r v i).ac.voted ≠ (s : Int)) : done r v s 2 i = [] := by
+theorem done_fresh (hc : Faithful r) {v : V} {i s : Nat} (hi : i ≤ r.2.events.length) (hs : step r i / 4 = s) (h : (cutAt r v i).ac.voted ≠ (s : Int)) : done r v s 2 i = [] := by
   have hv := hc.exec
   rcases s with _ | s
   · exact List.prefix_nil.1 (quick_start (r := r) v 2 ▸ done_quick hv v 0 2 i)
@@ -119,7 +119,7 @@ private theorem writes_congr {B T : Type} [PartialOrder B] [OrderBot B] {M : Mom
   · rw [ite_eq_right h, ite_eq_right (h2 ▸ h)]
 
 /-- **What it has confirmed early so far**, in the words of the level. -/
-theorem writes_is (hc : Clean r) (v : V) {i s : Nat} (hi : i ≤ r.2.events.length) (hs : step r i / 4 = s) : (moments r).writes (quick r) v i = done r v s 1 i ++ done r v s 2 i := by
+theorem writes_is (hc : Faithful r) (v : V) {i s : Nat} (hi : i ≤ r.2.events.length) (hs : step r i / 4 = s) : (moments r).writes (quick r) v i = done r v s 1 i ++ done r v s 2 i := by
   classical
   have hv := hc.exec
   subst hs
@@ -141,11 +141,11 @@ theorem writes_is (hc : Clean r) (v : V) {i s : Nat} (hi : i ≤ r.2.events.leng
 /-! ## What a node knows -/
 
 section
-variable {c W η : Time} (R : TodayEpbsQuick.Runs ep.k ep.c (committee r c W η) slot Slots.Name.root (run r c W η) (mail r) (record r) justified (knows r) (honest r) (quick r))
+variable {c W η : Time} {f : Finality.Record V (Spot r)} {H : Set V} (R : TodayEpbsQuick.Runs ep.k ep.c (committee r c W η) slot Slots.Name.root (run r c W η) (mail r) f justified (knows r) H (quick r))
 include R
 
 /-- **It has what it confirmed early.** -/
-theorem done_has (hc : Clean r) {v : V} {s d i : Nat} {w : Write V (Spot r)} (hw : w ∈ done r v s d i) : w.block ∈ (cutAt r v i).has := by
+theorem done_has (hc : Faithful r) {v : V} {s d i : Nat} {w : Write V (Spot r)} (hw : w ∈ done r v s d i) : w.block ∈ (cutAt r v i).has := by
   obtain ⟨k, hk, hs, m, hm, h⟩ := mem_done.1 hw
   have hq : w ∈ (quick r).all v s := by
     have := (done_quick hc.exec v s d i).subset hw
@@ -160,14 +160,14 @@ theorem done_has (hc : Clean r) {v : V} {s d i : Nat} {w : Write V (Spot r)} (hw
   · obtain ⟨d, -, h⟩ := mem_all hq
     rw [quick_start] at h
     cases h
-  have h3 := (Optimistic.quick_allowed R.quick _ hq).2
+  have h3 := (Optimistic.quick_allowed R.quick.toAllowed _ hq).2
   obtain ⟨u, Y, hY, hLY⟩ : (Chain.backers (write m (s + 1) d x).votes (write m (s + 1) d x).block).Nonempty := by
     by_contra hn
     unfold ThreeQuarters at h3
     rw [Set.not_nonempty_iff_eq_empty.1 hn, Set.empty_inter] at h3
     have h4 : 3 * (committee r c W η (s + 1)).ncard ≤ 4 * (∅ : Set V).ncard := h3
     rw [Set.ncard_empty, committee_card hc.exec c W η (s + 1)] at h4
-    have : 0 < (params r).committeeSize := lt_of_lt_of_le (by decide) hc.many
+    have : 0 < (params r).committeeSize := seats_pos
     omega
   obtain ⟨j, e, ℓ, C⟩ := check_at hc hm
   exact (C.upto hc hk).1 (has_below hc C.good hY.2.1 hLY)
@@ -178,10 +178,11 @@ private theorem root_in {t : Time} {m : Moment r} (g : Good t m) : m.fg.F ∈ m.
 
 private theorem slotAt_step (T : Nat) : T + 1 ≤ 4 * slotAt T + 6 ∧ (2 ≤ T → 4 * slotAt T + 2 ≤ T) ∧ 4 * slotAt T ≤ T := by unfold slotAt; omega
 
-theorem knows_fit (hc : Clean r) (ho : (honest r).Nonempty) (c W η : Time) (v : V) (i : Nat) :
-    Optimistic.Between (record r) justified (knows r) (heardRun r c W η) v (step r i) (4 * slotAt (step r i) + 6) (cutAt r v i).known := by
+/-- **What a node knows fits what it knows at full delays**, also in a record with other votes. -/
+theorem knows_fit (hc : Faithful r) (ho : (honest r).Nonempty) (c W η : Time) {L F : Spot r → Set (V × Nat × Spot r)} (v : V) (i : Nat) :
+    Optimistic.Between { record r with leaving := L, finalizing := F } justified (knows r) (heardRun r c W η) v (step r i) (4 * slotAt (step r i) + 6) (cutAt r v i).known := by
   have hv := hc.exec
-  suffices key : ∀ i ≤ r.2.events.length, Optimistic.Between (record r) justified (knows r) (heardRun r c W η) v (step r i) (4 * slotAt (step r i) + 6) (cutAt r v i).known by
+  suffices key : ∀ i ≤ r.2.events.length, Optimistic.Between { record r with leaving := L, finalizing := F } justified (knows r) (heardRun r c W η) v (step r i) (4 * slotAt (step r i) + 6) (cutAt r v i).known by
     have h := key _ (min_le_right i _)
     rw [← step_min] at h
     unfold cutAt at h ⊢
@@ -215,9 +216,9 @@ theorem asked_up (hv : (epbsSystem ep V).Valid r) (c W η : Time) {v : V} {i s d
   exact .inl ⟨⟨fun hf => hh (r.2.faultyAt_mono h3 hf), fun u a b => ha u ((time_mono (T' := 4 * s + 0) (by omega)).trans a) (b.trans h3)⟩, h3.trans (cutTime_horizon hv hi)⟩
 
 /-- **The moments of the engine fit the run of the level.** -/
-theorem moments_fit (hc : Clean r) {c W η : Time} (hW : 4 * r.1.ΔAC ≤ W) (hη : η ≤ 0 ∨ 2 * r.1.ΔAC ≤ η) (ho : (honest r).Nonempty)
-    (R : TodayEpbsQuick.Runs ep.k ep.c (committee r c W η) slot Slots.Name.root (run r c W η) (mail r) (record r) justified (knows r) (honest r) (quick r)) :
-    (moments r).Fit (quick r) (heardRun r c W η) (record r) justified (knows r) where
+theorem moments_fit (hc : Faithful r) {c W η : Time} (hW : 4 * r.1.ΔAC ≤ W) (hη : η ≤ 0 ∨ 2 * r.1.ΔAC ≤ η) (ho : (honest r).Nonempty)
+    {f : Finality.Record V (Spot r)} {H : Set V} (R : TodayEpbsQuick.Runs ep.k ep.c (committee r c W η) slot Slots.Name.root (run r c W η) (mail r) f justified (knows r) H (quick r)) {L F : Spot r → Set (V × Nat × Spot r)} :
+    (moments r).Fit (quick r) (heardRun r c W η) { record r with leaving := L, finalizing := F } justified (knows r) where
   order := step_mono hc.exec
   knows v i := knows_fit hc ho c W η v i
   grows v i j h := by
@@ -292,7 +293,7 @@ theorem moments_fit (hc : Clean r) {c W η : Time} (hW : 4 * r.1.ΔAC ≤ W) (h�
     exact ⟨h.1.imp_right fun h1 => ⟨h1, _, .inr (.inr ⟨v, i, hi, hX⟩)⟩, fun hx => congrArg (target r _) (h.2 hx).1.symm⟩
 
 /-- **A vote that a node has fits its slot.** -/
-theorem moments_fits (hc : Clean r) (ho : (honest r).Nonempty) (v : V) (i : Nat) : ∀ x X, (x, X) ∈ (moments r).votes v i → (∃ u t, X ∈ (EpbsRun.at r u t).has) → X.Fits slot (slotAt (step r i)) := by
+theorem moments_fits (hc : Faithful r) (ho : (honest r).Nonempty) (v : V) (i : Nat) : ∀ x X, (x, X) ∈ (moments r).votes v i → (∃ u t, X ∈ (EpbsRun.at r u t).has) → X.Fits slot (slotAt (step r i)) := by
   rintro x X hX ⟨u, t, A, hA, e, -⟩
   obtain ⟨y, t', -, -, -, e'⟩ := hX
   obtain rfl := (Prod.mk.inj e').2

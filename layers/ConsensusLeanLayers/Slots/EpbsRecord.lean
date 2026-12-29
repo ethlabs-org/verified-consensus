@@ -63,7 +63,7 @@ theorem finds_eq (h : Good t m) : finds t m = Confirmation.optimisticSelect (par
   rw [show eraseFrame m.fg.toFrame = m.fg.toFrame from h.fine.frame]
 
 /-- **The record of a node is part of a block** as today's node and the level say it. `has` are places that the node has by some later time. -/
-theorem renews (hc : Clean r) (h : Good t m) {x y : Node} (hx : ∃ B ∈ m.fg.toFrame.tree, B.root = x.root) (hy : ∃ B ∈ m.fg.tree, B.root = y.root) {has : Set (Spot r)} (hh : spot r y ∈ has) :
+theorem renews (hc : Faithful r) (h : Good t m) {x y : Node} (hx : ∃ B ∈ m.fg.toFrame.tree, B.root = x.root) (hy : ∃ B ∈ m.fg.tree, B.root = y.root) {has : Set (Spot r)} (hh : spot r y ∈ has) :
     Extends m.fg.toFrame x y ↔ spot r x ≤ spot r y ∧ InTree has m.root (spot r y) := by
   have S := h.sees hc
   have F := h.inFrame hc
@@ -90,7 +90,7 @@ theorem finds_in (h : Good t m) {x : Node} (hx : finds t m = some x) : ∃ B ∈
   exact ⟨B, hB, e⟩
 
 /-- **A check** renews the record. -/
-theorem check_record (hc : Clean r) (h : Good t m) (hE : ∃ B ∈ m.fg.tree, B.root = m.ac.latestConfirmed.root) {has : Set (Spot r)} (hh : spot r m.ac.latestConfirmed ∈ has) :
+theorem check_record (hc : Faithful r) (h : Good t m) (hE : ∃ B ∈ m.fg.tree, B.root = m.ac.latestConfirmed.root) {has : Set (Spot r)} (hh : spot r m.ac.latestConfirmed ∈ has) :
     spot r (AC.optimistic (params r) m.ac m.fg.toFrame t).latestConfirmed = (finds t m).elim (spot r m.ac.latestConfirmed) fun x => renewed has m.root (spot r x) (spot r m.ac.latestConfirmed) := by
   rw [optimistic_record h.finds_eq.symm]
   rcases hx : finds t m with _ | x
@@ -126,7 +126,7 @@ theorem no_count (hv : (epbsSystem ep V).Valid r) {T T' : Nat} (hT : ∀ s, 4 * 
   · exact absurd h4 (not_lt.2 (mul_le_mul_of_nonneg_right (by exact_mod_cast h) r.1.ΔAC_pos.le))
 
 /-- **From the start of slot `s + 1` until the count of slot `s`** the record is renewed by each early confirmation, first by those before the vote. -/
-theorem record_until (hc : Clean r) {v : V} {s : Nat} {has : Set (Spot r)} (hw : ∀ w ∈ (quick r).all v (s + 1), w.block ∈ has) (hE : spot r (Reads.atCut r v (cut r (4 * (s + 1)))).node.ac.latestConfirmed ∈ has)
+theorem record_until (hc : Faithful r) {v : V} {s : Nat} {has : Set (Spot r)} (hw : ∀ w ∈ (quick r).all v (s + 1), w.block ∈ has) (hE : spot r (Reads.atCut r v (cut r (4 * (s + 1)))).node.ac.latestConfirmed ∈ has)
     (hB : ∃ B ∈ (Reads.atCut r v (cut r (4 * (s + 1)))).node.fg.tree, B.root = (Reads.atCut r v (cut r (4 * (s + 1)))).node.ac.latestConfirmed.root) {k : Nat} (h1 : cut r (4 * (s + 1)) ≤ k) (h2 : k ≤ cut r (4 * s + 6)) :
     let N := (Reads.atCut r v k).node
     (N.ac.voted ≠ ((s + 1 : Nat) : Int) ∧ done r v (s + 1) 2 k = [] ∨ N.ac.voted = ((s + 1 : Nat) : Int)) ∧ (∃ B ∈ N.fg.tree, B.root = N.ac.latestConfirmed.root) ∧ spot r N.ac.latestConfirmed ∈ has ∧
@@ -312,7 +312,7 @@ theorem step_record (k : Fin sp.n) (hΔ : 0 < sp.Δ) (h : sp.ts (sp.slot t) + 2 
 end
 
 /-- After the count the record stays until the slot is over. -/
-theorem record_late (hc : Clean r) {v : V} {s i k : Nat} (h1 : cut r (4 * s + 6) ≤ i) (hk : i ≤ k) (h2 : k ≤ cut r (4 * (s + 1 + 1))) (hn : ∀ l : Nat, i ≤ l → l < k → r.2.events[l]? ≠ some (Model.Event.tick v (time r (4 * s + 6)))) :
+theorem record_late (hc : Faithful r) {v : V} {s i k : Nat} (h1 : cut r (4 * s + 6) ≤ i) (hk : i ≤ k) (h2 : k ≤ cut r (4 * (s + 1 + 1))) (hn : ∀ l : Nat, i ≤ l → l < k → r.2.events[l]? ≠ some (Model.Event.tick v (time r (4 * s + 6)))) :
     (Reads.atCut r v k).node.ac.latestConfirmed = (Reads.atCut r v i).node.ac.latestConfirmed := by
   have hv := hc.exec
   have H : Carries v i k fun _ (m : Moment r) => m.ac.latestConfirmed = (Reads.atCut r v i).node.ac.latestConfirmed := by
@@ -343,7 +343,7 @@ theorem record_late (hc : Clean r) {v : V} {s i k : Nat} (h1 : cut r (4 * s + 6)
 
 omit [Ordered r] in
 /-- **The tick that counts slot `s`**: only its first call changes the record. -/
-theorem count_record (hc : Clean r) {v : V} {s i : Nat} (hi : r.2.events[i]? = some (Model.Event.tick v (time r (4 * s + 6)))) :
+theorem count_record (hc : Faithful r) {v : V} {s i : Nat} (hi : r.2.events[i]? = some (Model.Event.tick v (time r (4 * s + 6)))) :
     ∃ x₀, (Reads.atCut r v (i + 1)).node.ac.latestConfirmed = (AC.tick (params r) (withInput (Reads.atCut r v i).node x₀).ac (Reads.atCut r v i).node.fg.toFrame (time r (4 * s + 6)) (r.2.ownKey v)).1.latestConfirmed := by
   have hv := hc.exec
   have hΔ := r.1.ΔAC_pos
@@ -377,7 +377,7 @@ theorem count_record (hc : Clean r) {v : V} {s i : Nat} (hi : r.2.events[i]? = s
 
 open Classical in
 /-- **What the count of slot `s` makes of the record**, once the node has counted it, until the slot is over. -/
-theorem record_after (hc : Clean r) (c W η : Time) {v : V} {s k : Nat} (h1 : cut r (4 * s + 6) ≤ k) (h2 : k ≤ cut r (4 * (s + 1 + 1))) (hn : ∀ l : Nat, k ≤ l → r.2.events[l]? ≠ some (Model.Event.tick v (time r (4 * s + 6)))) {E : Spot r}
+theorem record_after (hc : Faithful r) (c W η : Time) {v : V} {s k : Nat} (h1 : cut r (4 * s + 6) ≤ k) (h2 : k ≤ cut r (4 * (s + 1 + 1))) (hn : ∀ l : Nat, k ≤ l → r.2.events[l]? ≠ some (Model.Event.tick v (time r (4 * s + 6)))) {E : Spot r}
     (hE : E = spot r (Reads.atCut r v (cut r (4 * s + 6))).node.ac.latestConfirmed) (hE' : E ∈ (run r c W η).has v (4 * s + 6)) (hB : ∃ B ∈ (Reads.atCut r v (cut r (4 * s + 6))).node.fg.tree, B.root = (Reads.atCut r v (cut r (4 * s + 6))).node.ac.latestConfirmed.root) :
     spot r (Reads.atCut r v k).node.ac.latestConfirmed = match (run r c W η).result v s with
       | none => E
@@ -482,7 +482,7 @@ theorem record_after (hc : Clean r) (c W η : Time) {v : V} {s k : Nat} (h1 : cu
   · rw [ite_eq_right h3, ite_eq_right fun h => h3 (h.imp hveto.2 fun h => hr.2 (by rw [← hE2, ← hroot] at h; exact h))]
 
 /-- **In slot 0** a node keeps the record with which it began. -/
-theorem record_first (hc : Clean r) (v : V) : ∀ i ≤ cut r (4 * (0 + 1)), (Reads.atCut r v i).node.ac.latestConfirmed = (Reads.atCut r v 0).node.ac.latestConfirmed := by
+theorem record_first (hc : Faithful r) (v : V) : ∀ i ≤ cut r (4 * (0 + 1)), (Reads.atCut r v i).node.ac.latestConfirmed = (Reads.atCut r v 0).node.ac.latestConfirmed := by
   have hv := hc.exec
   intro i hi
   have H : Carries v 0 (cut r (4 * (0 + 1))) fun _ (m : Moment r) => m.ac.latestConfirmed = (Reads.atCut r v 0).node.ac.latestConfirmed := by
@@ -508,24 +508,24 @@ theorem record_first (hc : Clean r) (v : V) : ∀ i ≤ cut r (4 * (0 + 1)), (Re
 /-! ## From slot to slot -/
 
 section
-variable {c W η : Time} (R : TodayEpbsQuick.Runs ep.k ep.c (committee r c W η) slot Slots.Name.root (run r c W η) (mail r) (record r) justified (knows r) (honest r) (quick r))
+variable {c W η : Time} {f : Finality.Record V (Spot r)} {H : Set V} (R : TodayEpbsQuick.Runs ep.k ep.c (committee r c W η) slot Slots.Name.root (run r c W η) (mail r) f justified (knows r) H (quick r))
 include R
 
 /-- What a node confirms early, it has. -/
-theorem quick_has (hc : Clean r) {v : V} {s : Nat} : ∀ w ∈ (quick r).all v s, w.block ∈ (run r c W η).has v (4 * s + 2) := by
+theorem quick_has (hc : Faithful r) {v : V} {s : Nat} : ∀ w ∈ (quick r).all v s, w.block ∈ (run r c W η).has v (4 * s + 2) := by
   intro w hw
   rcases s with _ | s
   · obtain ⟨d, -, h⟩ := mem_all hw
     rw [quick_start] at h
     cases h
-  have h3 := (Optimistic.quick_allowed R.quick w hw).2
+  have h3 := (Optimistic.quick_allowed R.quick.toAllowed w hw).2
   obtain ⟨x, Y, hY, hLY⟩ : (Chain.backers w.votes w.block).Nonempty := by
     by_contra hn
     unfold ThreeQuarters at h3
     rw [Set.not_nonempty_iff_eq_empty.1 hn, Set.empty_inter] at h3
     have h4 : 3 * (committee r c W η (s + 1)).ncard ≤ 4 * (∅ : Set V).ncard := h3
     rw [Set.ncard_empty, committee_card hc.exec c W η (s + 1)] at h4
-    have : 0 < (params r).committeeSize := lt_of_lt_of_le (by decide) hc.many
+    have : 0 < (params r).committeeSize := seats_pos
     omega
   obtain ⟨d, hd, h⟩ := mem_all hw
   obtain ⟨N, hN, -, e⟩ := R.timed.moments v (s + 1) d hd w h
@@ -543,7 +543,7 @@ theorem result_has {v : V} {s : Nat} {X : Spot r} (hX : (run r c W η).result v 
   exact R.chain.tied.knows.below v _ _ hY.2.1 _ (h1.trans h3)
 
 /-- **Whenever a slot begins** the node has the record of the level, and it has the place. -/
-theorem record_start (hc : Clean r) (v : V) : ∀ s, spot r (Reads.atCut r v (cut r (4 * (s + 1)))).node.ac.latestConfirmed = (run r c W η).record (level r c W η) v s ((quick r).renews (run r c W η)) ∧
+theorem record_start (hc : Faithful r) (v : V) : ∀ s, spot r (Reads.atCut r v (cut r (4 * (s + 1)))).node.ac.latestConfirmed = (run r c W η).record (level r c W η) v s ((quick r).renews (run r c W η)) ∧
     (run r c W η).record (level r c W η) v s ((quick r).renews (run r c W η)) ∈ (run r c W η).has v (4 * s + 2) := by
   classical
   have hv := hc.exec

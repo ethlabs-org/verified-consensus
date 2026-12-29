@@ -49,12 +49,11 @@ and Obligations" maps each statement.
 
 Not in `Challenge`: this module is outside the challenge's import closure, the comparator and
 `milestone_statements_modules`. Its statements are proved in `Lemmas/Simulation` (`readIsOut`,
-`conflicts_iff`) and used by the proofs toward `meets_obligations`; the growing-fault forms of the
+`conflicts_iff`) and used by the proofs; the growing-fault forms of the
 simulation, the `NoColl` transport and G1.5 (b) and (c) are proved in `Lemmas/Growing/Simulation`
 (`simTraceAt_simulates`, `noCollRun_simTraceAt`, `held_att_in_view_at`, `final_accountable_at`).
 
-These proof-side claims and their characterisers are outside the trusted surface; the
-endpoint statement is in `Milestones/Statements/Obligations`. -/
+These proof-side claims and their characterisers are outside the trusted surface. -/
 
 namespace Consensus.Goldilocks.Simulation
 open AsChainShape
@@ -129,11 +128,6 @@ def ReadIsOut : Prop :=
   ∀ (E : Env V) (rho : Model.Run (compiled (goldilocks S)) E) (hn : 1 ≤ Fintype.card V),
     ∀ (g : Out) (v : V) (i : Nat),
       (chainTrace rho).read g v i = outOf (stateAt S rho hn v i).node (stateAt S rho hn v i).now g
-
-/-- Every observed item's tagged node root differs from genesis. The raw engine
-hash remains arbitrary, including hashes equal to the numeric genesis root. -/
-def GenesisFresh : Prop :=
-  ∀ x, rho.ObservedItem x → taggedRoot S.genesisRoot (rho.hash x) ≠ S.genesisRoot
 
 /-- **G1.5 (a), `conflicts` is E1/E2.** The instance's slashing rule holds of two objects exactly
 when they are the canonical objects of two `slashable` attestations, at every vote binding. -/

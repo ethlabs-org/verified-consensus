@@ -31,11 +31,6 @@ noncomputable def releaseChecksAt (r : (epbsSystem ep V).Run) (v : V) (i : Nat) 
   let post := (atCut r v (i+1)).releaseChecks
   (post.take (post.length - pre.length)).reverse
 
-noncomputable def views (r : (epbsSystem ep V).Run) (v : V) (i : Nat) (t : Time)
-    (proposer : Bool) :=
-  let L := atCut r v i
-  AC.views (Family.params L) L.node.ac (Goldilocks.Node.frame L.node) t proposer
-
 /-- Replay from opening balances on the chosen output, accepting only actually signed,
 assigned proof objects in a canonical carrier. -/
 noncomputable def ledger (r : (epbsSystem ep V).Run) (v : V) (i : Nat) (o : Output) :=

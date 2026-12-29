@@ -345,7 +345,7 @@ variable {on : Bool} {m : TodayCalls.State (protocol S rho hn c Y η on)}
 
 /-- **Both nodes keep the same locks when they check whether they can confirm a block early**, with
 either setting of the switch, and at any time. -/
-theorem check_same (hc : Clean S rho on) (h0 : 0 ≤ t) (hw : Within E T t)
+theorem check_same (hc : Faithful S rho on) (h0 : 0 ≤ t) (hw : Within E T t)
     (hk : SameKnown n m.known) (hm : SameTimes c Y η n m) (hs : Sees S rho hn n.fg.toFrame m.known)
     (hh : AC.joined (par E S hn) n.ac t → Holds S rho hn n T)
     (hp : ∀ σ, ∀ v ∈ n.ac.pool σ, rho.key v.val ∈ (today S rho c Y η).committee σ)
@@ -390,9 +390,9 @@ theorem check_same (hc : Clean S rho on) (h0 : 0 ≤ t) (hw : Within E T t)
       · have h1 := hw.2.trans_le (time_le (show 4 * (j + 1) + d ≤ 4 * (j + 1) + 2 by omega))
         have h2 := ts_eq (S := S) (hn := hn) (E := E) (j + 1) 2
         exact h1.trans_eq h2.symm
-      · obtain ⟨_, hv⟩ := blocksValid (hn := hn) hc
+      · have hv := textValid (hn := hn) hc
         exact hv.finite
-      · have := hc.many rfl
+      · have : 0 < S.vote.committeeSize (pubOf E) := S.committeeSize_pos (pubOf E) hn
         change S.vote.committeeSize (pubOf E) = _ at hcard
         omega
       · have := members_had (hh hjoin) hm hX
@@ -517,7 +517,7 @@ theorem record_renewed {K : Known (Name S rho hn)} {Φ : TFrame E S hn} (hs : Se
 
 /-- **Both nodes keep the same record when they check** whether they can confirm a block early. The
 premises are those of `check_same`. -/
-theorem record_check (hc : Clean S rho on) (h0 : 0 ≤ t) (hw : Within E T t)
+theorem record_check (hc : Faithful S rho on) (h0 : 0 ≤ t) (hw : Within E T t)
     (hk : SameKnown n m.known) (hm : SameTimes c Y η n m) (hs : Sees S rho hn n.fg.toFrame m.known)
     (hh : AC.joined (par E S hn) n.ac t → Holds S rho hn n T)
     (hp : ∀ σ, ∀ v ∈ n.ac.pool σ, rho.key v.val ∈ (today S rho c Y η).committee σ)
@@ -559,9 +559,9 @@ theorem record_check (hc : Clean S rho on) (h0 : 0 ≤ t) (hw : Within E T t)
       · have h1 := hw.2.trans_le (time_le (show 4 * (j + 1) + d ≤ 4 * (j + 1) + 2 by omega))
         have h2 := ts_eq (S := S) (hn := hn) (E := E) (j + 1) 2
         exact h1.trans_eq h2.symm
-      · obtain ⟨_, hv⟩ := blocksValid (hn := hn) hc
+      · have hv := textValid (hn := hn) hc
         exact hv.finite
-      · have := hc.many rfl
+      · have : 0 < S.vote.committeeSize (pubOf E) := S.committeeSize_pos (pubOf E) hn
         change S.vote.committeeSize (pubOf E) = _ at hcard
         omega
       · have := members_had (hh hjoin) hm hX

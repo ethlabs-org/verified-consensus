@@ -1,5 +1,4 @@
 module
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Deadline
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Confirmation
 import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
 public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Emission
@@ -174,44 +173,6 @@ theorem pool_origin_sent
       obtain ⟨k, hk, h⟩ := ih hx
       exact ⟨k, hk.trans (Nat.lt_succ_self c), h⟩
 
-/-- `pool_origin`: `pool_origin_sent` with the (empty) restart case. -/
-theorem pool_origin
-    (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini)
-    (hini : ∀ y, VoteStart sp.genesisRoot (ini y)) {y : Fin sp.n}
-    (hy : y ∈ H) (c : Nat) (x : Vote sp.n) (hx : x ∈ (tr.state y c).pool x.slot) :
-    (∃ k < c, tr.SendOrAdmit y k x ∧ (tr.state y c).voteStamp x = ETime.of (tr.time k) ∧
-      x.slot ≤ sp.slot (tr.time k)) ∨
-    ∃ k < c, ∃ ℓ, tr.CallAt y k ℓ ∧ ℓ.call = .restart ∧
-      (tr.state y c).voteStamp x = ETime.of (tr.time k) ∧
-        ∃ B ∈ ℓ.frame.tree, x ∈ declaredHeadVotes B :=
-  Or.inl (pool_origin_sent hr hini hy c x hx)
-
-/-- Between restarts, an honest node's pools only grow, and a held vote keeps its stamp. -/
-private theorem kept_between
-    (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini) {y : Fin sp.n}
-    (hy : y ∈ H) {a b : Nat} (hab : a ≤ b) (hnr : ∀ k, a ≤ k → k < b → ¬ tr.RestartAt y k) :
-    (∀ σ, (tr.state y a).pool σ ⊆ (tr.state y b).pool σ) ∧ ∀ v ∈ (tr.state y a).pool v.slot,
-      (tr.state y b).voteStamp v = (tr.state y a).voteStamp v := by
-  induction b, hab using Nat.le_induction with
-  | base => exact ⟨fun _ => List.Subset.refl _, fun _ _ => rfl⟩
-  | succ b hab ih =>
-    replace ih := ih fun k hk hkb => hnr k hk (hkb.trans (Nat.lt_succ_self b))
-    by_cases hn : tr.node b = y ∧ tr.label b ≠ none
-    · obtain ⟨ℓ, hℓ⟩ := Option.ne_none_iff_exists'.1 hn.2
-      have hc : tr.CallAt y b ℓ := ⟨hn.1, hℓ⟩
-      have hg := grow_call hr hy hc fun h => hnr b hab (Nat.lt_succ_self b) ⟨ℓ, hc, h⟩
-      rw [state_succ_of_call hc]
-      exact ⟨fun σ => List.Subset.trans (ih.1 σ) (hg.1 σ),
-        fun v hv => ((hg.2 v).1 (ih.1 _ hv)).trans (ih.2 v hv)⟩
-    · rwa [state_succ_of_not hn]
-
-/-- Between restarts, an honest node's pools only grow. -/
-theorem pool_mono
-    (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini) {y : Fin sp.n}
-    (hy : y ∈ H) {a b : Nat} (hab : a ≤ b) (hnr : ∀ k, a ≤ k → k < b → ¬ tr.RestartAt y k)
-    (σ : Nat) : (tr.state y a).pool σ ⊆ (tr.state y b).pool σ :=
-  (kept_between hr hy hab hnr).1 σ
-
 open FamilyFacts (PoolEvidenceBefore)
 
 /-- Retained service carries actual pool evidence, not merely a network receipt.
@@ -246,60 +207,6 @@ theorem messageServedBefore_iff (y : Fin sp.n) (j : Nat) (τ : Time) (v : Vote s
       (∃ k ≤ j, τ ≤ tr.time k ∧ tr.ProcessAt y k v ∧ tr.time k < tr.deadline y k τ) ∨
         RetainedBefore tr y j v (tr.deadline y j τ) := by rfl
 
-/-- Finite AC service allows retained vote evidence but still requires actual acceptance
-relay. The source window and recipient cutoff remain independent. -/
-structure ServiceWindowBefore (H : Set (Fin sp.n)) (U : Set (Blk sp.n FGP))
-    (a b : Time) (tr : GTrace sp FGP) : Prop where
-  message : ∀ x ∈ H, ∀ i v, tr.SendOrAdmit x i v → a ≤ tr.time i →
-    ∀ y ∈ H, ∀ j ℓ, tr.CallAt y j ℓ → tr.deadline y j (tr.time i) ≤ b →
-      tr.deadline y j (tr.time i) ≤ tr.time j → MessageServedBefore tr y j (tr.time i) v
-  relay : ∀ x ∈ H, ∀ i B, tr.AcceptAt x i B → a ≤ tr.time i →
-    ∀ y ∈ H, ∀ j ℓ, tr.CallAt y j ℓ → tr.deadline y j (tr.time i) ≤ b →
-      tr.deadline y j (tr.time i) ≤ tr.time j → Anc U ℓ.frame.F B →
-      ∃ k ≤ j, tr.AcceptAt y k B ∧ tr.time k < tr.deadline y k (tr.time i)
-
-/-- The Sleepy service window starts at time zero. -/
-abbrev ServiceBefore (H : Set (Fin sp.n)) (U : Set (Blk sp.n FGP))
-    (b : Time) (tr : GTrace sp FGP) : Prop := ServiceWindowBefore H U 0 b tr
-
-/-- Existing fresh-processing service remains a sufficient input. -/
-theorem serviceWindowBefore_of_sync {a b : Time} (h : SyncACWindowBefore H U a b tr) :
-    ServiceWindowBefore H U a b tr := by
-  refine ⟨?_, h.relay⟩
-  intro x hx i v hi hai y hy j ℓ hj hdb hdj
-  exact (messageServedBefore_iff _ _ _ _).mpr
-    (Or.inl (h.message x hx i v hi hai y hy j ℓ hj hdb hdj))
-
-/-- A held vote keeps its admission stamp between restarts. -/
-theorem heldBefore_mono
-    (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini) {y : Fin sp.n}
-    (hy : y ∈ H) {a b : Nat} (hab : a ≤ b)
-    (hnr : ∀ k, a ≤ k → k < b → ¬ tr.RestartAt y k) {v : Vote sp.n} {T : Time}
-    (hv : HeldBefore (tr.state y a) v T) : HeldBefore (tr.state y b) v T :=
-  have h := kept_between hr hy hab hnr
-  ⟨h.1 _ hv.1, (h.2 v hv.1).trans_lt hv.2⟩
-
-/-- Pool evidence passes to a state and a time at which the held votes of the first are held. -/
-private theorem poolEvidenceBefore_map {A A' : ACState sp.n} {v : Vote sp.n} {T T' : Time}
-    (h : PoolEvidenceBefore A v T) (hA : ∀ u, HeldBefore A u T → HeldBefore A' u T') :
-    PoolEvidenceBefore A' v T' :=
-  h.imp (hA v) fun ⟨a, b, hab, hav, hbv, has, hbs, ha, hb⟩ =>
-    ⟨a, b, hab, hav, hbv, has, hbs, hA a ha, hA b hb⟩
-
-/-- An explicit deadline-to-freeze bound transports both witness timestamps. -/
-theorem PoolEvidenceBefore.weaken {A : ACState sp.n} {v : Vote sp.n} {T F : Time}
-    (h : PoolEvidenceBefore A v T) (hTF : T ≤ F) : PoolEvidenceBefore A v F :=
-  poolEvidenceBefore_map h fun _ hu =>
-    ⟨hu.1, hu.2.trans_le (WithBot.coe_le_coe.mpr (WithTop.coe_le_coe.mpr hTF))⟩
-
-/-- The observation really holds the retained vote or both equivocation witnesses: they survive
-the restart-free interval with their original stamps. -/
-theorem RetainedBefore.evidence (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini)
-    {y : Fin sp.n} (hy : y ∈ H) {j : Nat} {v : Vote sp.n} {T : Time}
-    (hv : RetainedBefore tr y j v T) : PoolEvidenceBefore (tr.state y j) v T := by
-  obtain ⟨q, hq, hp, hnr⟩ := (retainedBefore_iff _ _ _ _).mp hv
-  exact poolEvidenceBefore_map hp fun _ => heldBefore_mono hr hy hq hnr
-
 /-- Earlier admission is a valid service route: no new processing after the source time
 is required when the evidence and its original stamp survive to the observation. -/
 theorem messageServedBefore_of_retained (y : Fin sp.n) {q j : Nat} (hqj : q ≤ j)
@@ -327,89 +234,6 @@ theorem held_of_processAt
   obtain ⟨ℓ, hc, hm | ⟨e, he, rfl⟩⟩ := hp
   · exact held ⟨hc, Or.inl ⟨v, hm, rfl⟩⟩
   · exact held ⟨hc, Or.inr (Or.inr ⟨e, he, rfl⟩)⟩
-
-/-- Both processing and retained evidence establish the writer's pool comparison. The retained route
-needs no artificial lower bound on the original admission time. -/
-theorem held_of_deadline_service
-    (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini) {X : Fin sp.n}
-    {k : Nat} {v : Vote sp.n} (hX : X ∈ H) {i : Nat}
-    (hrs : ∀ k' ≤ i, tr.RestartAt X k' → tr.time k' ≤ tr.time k)
-    (hdl : tr.time k + sp.Δ ≤ tr.time i)
-    (hslot : ∀ t, tr.time k ≤ t → t < tr.time k + sp.Δ →
-      (sp.slot t : Int) - 1 ≤ v.slot ∧ v.slot ≤ sp.slot t)
-    (hp : MessageServedBefore tr X i (tr.time k) v) :
-    v ∈ (tr.state X i).pool v.slot ∨
-      v.val ∈ equivocators {w | w ∈ (tr.state X i).pool v.slot} := by
-  rcases (messageServedBefore_iff _ _ _ _).mp hp with ⟨k', hk'i, hkk', hproc, hk'dl⟩ | hp
-  · rw [ACTrace.deadline_eq fun k'' hk'' hr' => hrs k'' (hk''.trans hk'i) hr'] at hk'dl
-    have hk'lt : k' < i := lt_of_le_of_ne hk'i (by rintro rfl; exact hdl.not_gt hk'dl)
-    obtain ⟨h₁, h₂⟩ := hslot _ hkk' hk'dl
-    -- the receiver does not restart after processing: it would restart after the source time
-    have hmono := pool_mono hr hX (Nat.succ_le_of_lt hk'lt) (fun r hr' hri hrr => by
-      obtain ⟨ℓr, hcr, hcall⟩ := id hrr
-      obtain ⟨u, -, hu, -, hprev⟩ := hr.sleep_of_restart X hX r ℓr hcr hcall
-      obtain ⟨ℓ', hc', -⟩ := hproc
-      exact ((hprev k' hr' ℓ' hc').trans hu).not_ge ((hrs r hri.le hrr).trans hkk')) v.slot
-    exact backed_mono (Q := {w | w ∈ (tr.state X i).pool v.slot}) (fun _ hw => hmono hw)
-      (held_of_processAt hr hX hproc h₁ h₂)
-  · exact ((poolEvidenceBefore_iff _ _ _).mp (hp.evidence hr hX)).imp And.left
-      fun ⟨a, b, hab, hav, hbv, has, hbs, ha, hb⟩ => ⟨a, has ▸ ha.1, b, hbs ▸ hb.1, hab, hav, hbv⟩
-
-/-- **Forwarding under `Sync`.** A vote that an honest `y` sends or admits at a cut `k` inside
-the window of `Sync` is held, at a later call of an honest `X` at least `Δ` after it, by `X`, or
-`X` holds two other votes of its validator; when every restart of `X` up to that call is at or
-before the time of `k`, and the vote's slot is the slot, or the previous one, of every time in
-`[t_k, t_k + Δ)`. -/
-theorem sync_forward
-    {ini} (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini) {a b : Time}
-    (hsync : SyncAC (goldilocksAC sp FGP) H U a b tr) {y X : Fin sp.n} (hy : y ∈ H)
-    {k : Nat} {v : Vote sp.n} (hsend : tr.SendOrAdmit y k v) (ha : a ≤ tr.time k)
-    (hb : tr.time k ≤ b) (hX : X ∈ H) {i : Nat} {ℓ : ACLabel (goldilocksAC sp FGP)}
-    (hc : tr.CallAt X i ℓ) (hrs : ∀ k' ≤ i, tr.RestartAt X k' → tr.time k' ≤ tr.time k)
-    (hdl : tr.time k + sp.Δ ≤ tr.time i)
-    (hslot : ∀ t, tr.time k ≤ t → t < tr.time k + sp.Δ →
-      (sp.slot t : Int) - 1 ≤ v.slot ∧ v.slot ≤ sp.slot t) :
-    v ∈ (tr.state X i).pool v.slot ∨
-      v.val ∈ equivocators {w | w ∈ (tr.state X i).pool v.slot} := by
-  exact held_of_deadline_service hr hX hrs hdl hslot ((messageServedBefore_iff _ _ _ _).mpr
-    (Or.inl (hsync.1 y hy k v hsend ha hb X hX i ℓ hc (by rwa [ACTrace.deadline_eq hrs]))))
-
-/-- Forwarding under finite service uses only the source's recipient deadline, not a
-whole-run synchrony premise. The source plus `Δ` must lie inside the horizon. -/
-theorem sync_window_before_forward
-    (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini)
-    {a b : Time} (hsync : ServiceWindowBefore H U a b tr) {y X : Fin sp.n} (hy : y ∈ H)
-    {k : Nat} {v : Vote sp.n} (hsend : tr.SendOrAdmit y k v)
-    (ha : a ≤ tr.time k)
-    (hb : tr.time k + sp.Δ ≤ b) (hX : X ∈ H) {i : Nat}
-    {ℓ : ACLabel (goldilocksAC sp FGP)} (hc : tr.CallAt X i ℓ)
-    (hrs : ∀ k' ≤ i, tr.RestartAt X k' → tr.time k' ≤ tr.time k)
-    (hdl : tr.time k + sp.Δ ≤ tr.time i)
-    (hslot : ∀ t, tr.time k ≤ t → t < tr.time k + sp.Δ →
-      (sp.slot t : Int) - 1 ≤ v.slot ∧ v.slot ≤ sp.slot t) :
-    v ∈ (tr.state X i).pool v.slot ∨
-      v.val ∈ equivocators {w | w ∈ (tr.state X i).pool v.slot} := by
-  exact held_of_deadline_service hr hX hrs hdl hslot (hsync.message y hy k v hsend ha X hX i ℓ hc
-    (by rwa [ACTrace.deadline_eq hrs]) (by rwa [ACTrace.deadline_eq hrs]))
-
-/-- The state a cast leaves holds the votes of the vote's read point, with their stamps. -/
-theorem readPoint_pool
-    (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini) {y : Fin sp.n}
-    (hy : y ∈ H) {j : Nat} {ℓ : ACLabel (goldilocksAC sp FGP)} {e : Em sp FGP}
-    (hc : CastAt tr y j ℓ e) {x : Vote sp.n} {σ : Nat} (hx : x ∈ e.readPoint.pool σ) :
-    x ∈ (tr.state y (j + 1)).pool σ ∧
-      (x.slot = σ → (tr.state y (j + 1)).voteStamp x = e.readPoint.voteStamp x) := by
-  rw [state_succ_of_call hc.1]
-  have hg := (grow_admitVote e.readPoint (tr.time j) e.msg).trans
-    (grow_optimisticPoint hr hy ⟨hc.1, Or.inr (Or.inr ⟨e, hc.2, rfl⟩)⟩)
-  exact ⟨hg.1 _ hx, fun h => (hg.2 x).1 (h ▸ hx)⟩
-
-/-- A cast leaves the restart time of its read point. -/
-theorem restartTime_of_castAt
-    (hr : ACLocalRun (goldilocksAC sp FGP) H U tr ini) {y : Fin sp.n}
-    (hy : y ∈ H) {j : Nat} {ℓ : ACLabel (goldilocksAC sp FGP)} {e : Em sp FGP}
-    (hc : CastAt tr y j ℓ e) : (tr.post j).restartTime = e.readPoint.restartTime := by
-  rw [post_of_castAt hr hy hc, (optimistic_keeps _ _ _).2, (admitVote_keeps _ _ _).2]
 
 /-- The pools at a state where an honest node runs the optimistic check are kept by the call. -/
 theorem optimisticPoint_pool_post

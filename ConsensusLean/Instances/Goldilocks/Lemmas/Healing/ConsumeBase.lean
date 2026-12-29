@@ -1,20 +1,29 @@
 module
-public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Healing.Service
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Settle
-public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Cache
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Rows
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Records
+public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Healing.Run
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.AC.Setting
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Projection.Run
 public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Window
 public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Heights
 public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.FixedFaults
-public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Replay
-public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Finalized
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Source
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Projection.Run
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Persist.Vote
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.Relay
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.LockStore.Requirements
 import ConsensusLean.Lemmas.Tactic.Linarith
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Cache
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Persist.Vote
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Cut.Run
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.LockStore.Requirements
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.WalkFacts
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Client
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Chain
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.FrameBase
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Retention.RecordsCore
+public import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Replay
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Source
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.ViewFacts
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Agree.Opponents
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Confirmation
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.PoolAt
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.DeclaredVoteTransfer
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.BestChild
 
 public section
 
@@ -77,16 +86,6 @@ theorem accept_of_proposesAt_from {P : Params} {A : NodeAC P}
     tr.AcceptAt p k W ∧ W ∈ (tr.state p (k + 1)).fg.tree ∧ tr.post k = tr.state p (k + 1) :=
   accept_of_ownBlockAt_from h hroot hnc hp hq hW.1
 
-/-- **An honest proposal is accepted by its proposer at its cut** (`accept_of_proposesAt_from`
-at the Goldilocks requirements from the run's starts). -/
-theorem accept_of_proposesAt {ini : Fin sp.n → (goldilocksNode sp).State}
-    (hrun : GoldilocksRun proposer dg H tr ini) (hnc : Compose.NoCollRun dg tr)
-    {p : Fin sp.n} (hp : p ∈ H) {k : Nat} {W : AC.Blk sp.n (List (FG.Att sp.n))}
-    (hW : tr.ProposesAt p k W) :
-    tr.AcceptAt p k W ∧ W ∈ (tr.state p (k + 1)).fg.tree ∧ tr.post k = tr.state p (k + 1) :=
-  accept_of_proposesAt_from hrun.toLocalRun hrun.genesis_root_ok hnc hp
-    (Compose.requirements_from sp (hrun.vstart p)) hW
-
 /-- The right end of an ancestry inside `S` is in `S` when the left end is. -/
 theorem mem_of_anc_right {n : Nat} {FGP ACP : Type} {S : Set (Block n FGP ACP)}
     {A B : Block n FGP ACP} (h : Anc S A B) (hA : A ∈ S) : B ∈ S := by
@@ -94,21 +93,7 @@ theorem mem_of_anc_right {n : Nat} {FGP ACP : Type} {S : Set (Block n FGP ACP)}
   | refl => exact hA
   | tail _ hst _ => exact hst.2.1
 
-/-- Ancestry inside a coherent set does not raise the slot. -/
-theorem slot_le_of_anc {S : Set (AC.Blk sp.n (List (FG.Att sp.n)))} (hS : Coherent S)
-    {A B : AC.Blk sp.n (List (FG.Att sp.n))} (h : Anc S A B) : A.slot ≤ B.slot := by
-  induction h with
-  | refl => exact le_rfl
-  | tail _ hst ih => exact ih.trans (hS.2 _ hst.1 _ hst.2.1 hst.2.2).le
-
 /-! ## Sources and votes -/
-
-/-- A source of an honest node is in its FG tree. -/
-theorem toFG_mem_tree {ini} (hrun : GoldilocksRun proposer dg H tr ini)
-    {y : Fin sp.n} (hy : y ∈ H) {k : Nat}
-    {ℓ : ACLabel (goldilocksNode sp)} {C : AC.Blk sp.n (List (FG.Att sp.n))}
-    (hto : AC.ToFGAt tr.projAC y k ℓ C) : C ∈ (tr.state y k).fg.tree :=
-  mem_tree_of_frame hrun hy hto.1 (AC.toFG_mem_frame hto.2.2)
 
 end Consensus.Goldilocks.Healing
 

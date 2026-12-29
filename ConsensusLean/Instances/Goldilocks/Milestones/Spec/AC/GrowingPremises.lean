@@ -26,11 +26,6 @@ def HonestFrameBlockAt (tr : GTrace sp FGP) (H : Time → Set (Fin sp.n)) (B : B
     Prop :=
   ∃ y i ℓ, y ∈ H (tr.time i) ∧ tr.CallAt y i ℓ ∧ B ∈ ℓ.frame.tree
 
-/-- Every vote of slot `σ` cast before cut `i` by a node honest at its cast extends `B`. -/
-def EarlierVotesExtendAt (tr : GTrace sp FGP) (H : Time → Set (Fin sp.n))
-    (U : Set (Blk sp.n FGP)) (i σ : Nat) (B : Blk sp.n FGP) : Prop :=
-  ∀ x j, j < i → x ∈ H (tr.time j) → ∀ e, VoteAt tr x j e → e.msg.slot = σ → VoteExtends U e.msg B
-
 namespace Growing
 
 /-- **Honest objects under growing faults**: the run facts about signers honest at the reading

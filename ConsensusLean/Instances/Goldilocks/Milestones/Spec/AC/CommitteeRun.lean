@@ -29,19 +29,6 @@ namespace Consensus.Goldilocks.AC
 
 variable {FGP : Type} {sp : ACParams}
 
-/-- **P**: honest pools and optimistic-check states hold only signatures of the slot's
-committee. -/
-def CommitteeP (K : CommitteeDict sp.n) (tr : GTrace sp FGP) (H : Set (Fin sp.n)) : Prop :=
-  (∀ y ∈ H, ∀ (i s : Nat), ∀ v ∈ (tr.state y i).pool s, v.val ∈ K.committee s) ∧
-  (∀ y ∈ H, ∀ i ℓ A, OptimisticPoint tr y i ℓ A → ∀ s : Nat, ∀ v ∈ A.pool s,
-    v.val ∈ K.committee s)
-
-/-- **T**: the merged-view votes of an honest vote, counted declared head votes included, have
-validators that are members of their slot's committee (membership only, not a signature). -/
-def CommitteeT (K : CommitteeDict sp.n) (tr : GTrace sp FGP) (H : Set (Fin sp.n)) : Prop :=
-  ∀ y ∈ H, ∀ i ℓ e, CastAt tr y i ℓ e → ∀ m : Nat,
-    ∀ v ∈ (mergedVoteView sp e.readPoint ℓ.frame (m + 1)).votes, v.val ∈ K.committee v.slot
-
 /-- **CS** at the slot-`s` committee, with the faults charged at `t`. -/
 def FaultBoundK (K : CommitteeDict sp.n) (s : Nat) (tr : GTrace sp FGP)
     (H : Set (Fin sp.n)) (t : Time) : Prop :=
@@ -57,13 +44,6 @@ def CommitteePAt (K : CommitteeDict sp.n) (tr : GTrace sp FGP) (H : Time → Set
     v.val ∈ K.committee s) ∧
   (∀ y i ℓ A, y ∈ H (tr.time i) → OptimisticPoint tr y i ℓ A → ∀ s : Nat, ∀ v ∈ A.pool s,
     v.val ∈ K.committee s)
-
-/-- **T under growing faults**: the merged-view votes of a vote of a node honest at its cut have
-validators that are members of their slot's committee (membership only, not a signature). -/
-def CommitteeTAt (K : CommitteeDict sp.n) (tr : GTrace sp FGP) (H : Time → Set (Fin sp.n)) :
-    Prop :=
-  ∀ y i ℓ e, y ∈ H (tr.time i) → CastAt tr y i ℓ e → ∀ m : Nat,
-    ∀ v ∈ (mergedVoteView sp e.readPoint ℓ.frame (m + 1)).votes, v.val ∈ K.committee v.slot
 
 end Consensus.Goldilocks.AC
 

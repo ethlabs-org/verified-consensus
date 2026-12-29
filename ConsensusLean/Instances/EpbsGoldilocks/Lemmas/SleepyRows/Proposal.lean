@@ -103,13 +103,6 @@ theorem input_inv (d : Nat) :
     | block o ds B d => exact (input_block (Family.declared L d) B).trans h
     | _ => exact h
 
-set_option backward.isDefEq.respectTransparency false in
-/-- Recording an own release keeps the input. -/
-theorem input_recordOwn (L : Family.Local ep p) (o : Wire.Object p.n)
-    (ds : List (Wire.Item p.n × Nat)) :
-    (Family.recordOwn L o ds).node.ac.input = L.node.ac.input :=
-  (input_inv _).recordAny (L := L) rfl
-
 /-- The AC tick keeps the input. -/
 theorem input_act_tick (L : Family.Local ep p) (t : Time) :
     (Family.act L (.tick t)).1.node.ac.input = L.node.ac.input :=

@@ -40,12 +40,13 @@ structure Text (V B : Type) where
   /-- The block as a proposal: on its parent, with the votes of the slot before that it lists. -/
   proposal : B → Proposal V B
 
-/-- **Every chain is valid.** The blocks of `B` are the valid ones: nodes refuse all others. -/
-structure Text.Valid (x : Text V B) : Prop where
-  rules : x.record.Rules (twoThirds V B)
+/-- **Every chain is valid.** The blocks of `B` are the valid ones: nodes refuse all others.
+`enough` says when votes are enough for a block. If nothing is said, it is two thirds of all. -/
+structure Text.Valid (x : Text V B) (enough : B → Set V → Prop := twoThirds V B) : Prop where
+  rules : x.record.Rules enough
   grows : ∀ a b, a ≤ b → x.record.height a ≤ x.record.height b
   justifies : ∀ b h J, x.justified b = some (h, J) → J ≤ b ∧ x.record.height J = h ∧
-    Record.Passed (twoThirds V B) (x.record.leaving b) (h, J)
+    Record.Passed enough (x.record.leaving b) (h, J)
   ranks : x.rank.Injective
   finite : ∀ b : B, {a | a ≤ b}.Finite
   genesis : x.record.leaving ⊥ = ∅ ∧ x.slot ⊥ = 0
@@ -414,7 +415,7 @@ least 2. -/
 def Claims (V B : Type) [PartialOrder B] [OrderBot B] (k c : Nat) : Prop :=
   ∀ (committee : Nat → Set V) (x : Text V B) (r : Run (goldilocks k c committee x)),
     2 ≤ k → 2 ≤ c → x.Valid → r.Follows → 3 * r.honestᶜ.ncard < 2 * Nat.card V →
-      let few := ∀ s, 2 * (r.others s).ncard < (committee s).ncard
+      let few := Chain.FewOthers (fun _ A => A.ncard) committee r.others
       r.outcome.Safe k 0 ∧ r.outcome.Live k 0 ∧
         (few → r.outcome.Survives k k ∧ r.FinalStays k) ∧
           (3 * {v | x.record.Offends v}.ncard < Nat.card V →

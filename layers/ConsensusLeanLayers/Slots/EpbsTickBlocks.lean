@@ -305,7 +305,7 @@ private theorem same_store {v : V} {k i j : Nat} (hij : i ≤ j) (no : ∀ (q : 
 variable [Ordered r]
 
 /-- **A node that votes in a tick and signs later in it** takes no block between the two. The block that it could take is its proposal, and it voted for a block of this slot. -/
-theorem vote_same (hc : Clean r) {u : V} {t k j : Nat} {e ℓ} (L : LooksAt r u t k j e ℓ) {j' n : Nat} {e' ℓ'} (he' : (eventLog r u k)[j']? = some e') (hl' : e'.cut = .ac ℓ') (hr' : ℓ'.call ≠ .restart)
+theorem vote_same (hc : Faithful r) {u : V} {t k j : Nat} {e ℓ} (L : LooksAt r u t k j e ℓ) {j' n : Nat} {e' ℓ'} (he' : (eventLog r u k)[j']? = some e') (hl' : e'.cut = .ac ℓ') (hr' : ℓ'.call ≠ .restart)
     (hs : (params r).slot (evtTime r k) = n) (hn : t = 4 * n) (h1 : e'.acPre.voted ≠ (n : Int)) (h2 : e'.acPost.voted = (n : Int)) (hj : j' ≤ j) : SameStore (r := r) (before r u k j).fg (before r u k j').fg := by
   have hv := hc.exec
   have hΔ := r.1.ΔAC_pos
@@ -347,7 +347,7 @@ theorem vote_same (hc : Clean r) {u : V} {t k j : Nat} {e ℓ} (L : LooksAt r u 
   omega
 
 /-- **What a node has when it signs, it has on paper one delay later**, but for the payload that a proposer has just made. -/
-theorem tree_kept (hc : Clean r) {u : V} {t k j : Nat} {e ℓ} (L : LooksAt r u t k j e ℓ) :
+theorem tree_kept (hc : Faithful r) {u : V} {t k j : Nat} {e ℓ} (L : LooksAt r u t k j e ℓ) :
     (before r u k j).fg.tree ⊆ (EpbsRun.at r u (t + 1)).fg.tree ∧ (before r u k j).root ≤ (EpbsRun.at r u (t + 1)).root := by
   have hv := hc.exec
   have hΔ := r.1.ΔAC_pos

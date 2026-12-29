@@ -106,7 +106,7 @@ theorem voting_below (S : Stock (Spot r)) : ∀ M ∈ (voting r c W η v s S).al
   exacts [⟨K, .inl (.inl hK), highestUpTo_le _ _⟩, ⟨K, .inl (.inr hK), highestUpTo_le _ _⟩, ⟨K, .inr hK, highestUpTo_le _ _⟩]
 
 /-- A check does what it must. -/
-theorem Good.must (hc : Clean r) (h : Good t m) (hm : Seated c W η m) (ht : (params r).slot t = s + 1) {S : Stock (Spot r)} (K : Tracks m s S) (hj : AC.joined (params r) m.ac t) (hlt : t < time r (4 * s + 6)) {C : Spot r} (hr : m.root ≤ C)
+theorem Good.must (hc : Faithful r) (h : Good t m) (hm : Seated c W η m) (ht : (params r).slot t = s + 1) {S : Stock (Spot r)} (K : Tracks m s S) (hj : AC.joined (params r) m.ac t) (hlt : t < time r (4 * s + 6)) {C : Spot r} (hr : m.root ≤ C)
     (h1 : ThreeQuarters (fun _ A => A.ncard) (committee r c W η) (s + 1) ⟨m.heads (s + 1), {y ∈ m.heads (s + 1) | y.2 ∈ m.has ∧ m.root ≤ y.2}, 0⟩ C) (h2 : ∀ M ∈ S.all, OneChain C M.block) :
     ∃ Z, finds t m = some (node Slots.Name.root Z) ∧ (OneChain C Z → C ≤ Z) := by
   obtain ⟨T, one⟩ := K
@@ -114,7 +114,7 @@ theorem Good.must (hc : Clean r) (h : Good t m) (hm : Seated c W η m) (ht : (pa
     rw [ht]; exact h.sameHeads hc (hlt.trans_le (time_mono (by omega))) _
   have hf : Fit m.fg.toFrame (s + 1) (m.ac.headView m.fg.toFrame ((params r).slot t) ⊤) := by
     rw [ht]; exact fit_view (sp := params r) (Φ := m.fg.toFrame) m.ac (s + 1) ⊤ (h.sees hc).ok.coherent.1
-  have h0 : 0 < (params r).committeeSize := lt_of_lt_of_le (by decide) hc.many
+  have h0 : 0 < (params r).committeeSize := seats_pos
   have hl : t < (params r).ts (s + 1 : Nat) + 2 * (params r).Δ := by
     refine hlt.trans_eq ?_
     change ((4 * s + 6 : Nat) : Int) * r.1.ΔAC = 4 * r.1.ΔAC * ((s + 1 : Nat) : Int) + 2 * r.1.ΔAC
@@ -128,7 +128,7 @@ theorem Good.must (hc : Clean r) (h : Good t m) (hm : Seated c W η m) (ht : (pa
   exact key
 
 /-- **A check** carries on. -/
-theorem Prog.optimistic (hc : Clean r) (h : Good t m) (hm : Seated c W η m) (ht : (params r).slot t = s + 1) (hlt : t < time r (4 * (s + 1) + 6)) (P : Prog r c W η v s ms w₁ w₂ m) :
+theorem Prog.optimistic (hc : Faithful r) (h : Good t m) (hm : Seated c W η m) (ht : (params r).slot t = s + 1) (hlt : t < time r (4 * (s + 1) + 6)) (P : Prog r c W η v s ms w₁ w₂ m) :
     Prog r c W η v s (ms ++ [(t, m)]) (w₁ ++ (gives r (s + 1) 1 t m).toList) (w₂ ++ (gives r (s + 1) 2 t m).toList) { m with ac := AC.optimistic (params r) m.ac m.fg.toFrame t } := by
   obtain ⟨P1, P2⟩ := P
   have hv : (AC.optimistic (params r) m.ac m.fg.toFrame t).voted = m.ac.voted := AC.optimistic_voted ..
@@ -190,7 +190,7 @@ theorem used_eq (hu : v ∈ (run r c W η).up s 5) (b : Chain.Ballot V (Spot r))
   rfl
 
 /-- **A try to vote** carries on. If the node votes, it does so at the moment of the level, which is the last hypothesis. -/
-theorem Prog.try (hc : Clean r) (h : Good t m) (ht : (params r).slot t = s + 1) (hlt : t < time r (4 * (s + 1) + 6)) (P : Prog r c W η v s ms w₁ w₂ m) {k : Fin (Fintype.card V)}
+theorem Prog.try (hc : Faithful r) (h : Good t m) (ht : (params r).slot t = s + 1) (hlt : t < time r (4 * (s + 1) + 6)) (P : Prog r c W η v s ms w₁ w₂ m) {k : Fin (Fintype.card V)}
     (hE : ∀ x ∈ casting m t (AC.tryHead (params r) m.ac m.fg.toFrame t k).2, Seated c W η x) (hcom : heard ((run r c W η).view (uses r c W η) v s).all ⊆ committee r c W η s)
     (hV : m.ac.voted ≠ ((s + 1 : Nat) : Int) → (AC.tryHead (params r) m.ac m.fg.toFrame t k).1.voted = ((s + 1 : Nat) : Int) → v ∈ (run r c W η).up s 5 ∧ limits r v (4 * s + 5) = m.known.limits (record r) ∧
       EpbsRules.SameVotes Slots.Name.root r.2.key.symm m.fg.toFrame ((run r c W η).view (uses r c W η) v s) (AC.views (params r) m.ac m.fg.toFrame t false) (target r s)) :

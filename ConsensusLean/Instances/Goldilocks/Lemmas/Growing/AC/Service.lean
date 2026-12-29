@@ -15,17 +15,6 @@ namespace Consensus.Goldilocks.AC.Growing
 
 variable {FGP : Type} {sp : ACParams}
 
-/-- Finite service with independent source-window start and recipient deadline cutoff. -/
-structure ServiceWindowBefore (H : Time → Set (Fin sp.n)) (U : Set (Blk sp.n FGP))
-    (a b : Time) (tr : GTrace sp FGP) : Prop where
-  message : ∀ x i v, x ∈ H (tr.time i) → tr.SendOrAdmit x i v → a ≤ tr.time i →
-    ∀ y j ℓ, y ∈ H (tr.time j) → tr.CallAt y j ℓ → tr.deadline y j (tr.time i) ≤ b →
-      tr.deadline y j (tr.time i) ≤ tr.time j → MessageServedBefore tr y j (tr.time i) v
-  relay : ∀ x i B, x ∈ H (tr.time i) → tr.AcceptAt x i B → a ≤ tr.time i →
-    ∀ y j ℓ, y ∈ H (tr.time j) → tr.CallAt y j ℓ → tr.deadline y j (tr.time i) ≤ b →
-      tr.deadline y j (tr.time i) ≤ tr.time j → Anc U ℓ.frame.F B →
-      ∃ k ≤ j, tr.AcceptAt y k B ∧ tr.time k < tr.deadline y k (tr.time i)
-
 /-- A proposer honest through `T` has only one block per slot in frames read by `T`.
 The two readers need only be honest at their own cuts. -/
 theorem HonestObjects.one_block_before {proposer : Nat → Fin sp.n}

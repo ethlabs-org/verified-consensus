@@ -233,12 +233,14 @@ the slots between the two, and never beyond `k` slots.
   lock back to where no lock is against it. Today's node looks for that block at once. Both find the same block.
 - **Votes** (`TodayRunVote`, `TodayRunCalls`). Today's node takes its own vote within the call in which it votes. Here the vote
   is the next call (`own_vote`), and it can complete the three quarters.
-- **At least two members in each committee** (`Assumed.many`). Today's setup asks for one only. Then the proposer's own vote
-  is three quarters, and the node can lock its block and sign with the lock at the start of the slot, which is a moment that
-  the paper level does not have. So the link asks for a committee size of at least 2 when the switch is on (`Clean.many`).
-- **The other assumptions on nodes** (`TodayRunAssumed`). Votes are ordered by the cut at which they were cast. A validator
-  names a pair to finalize that is justified last on its chain, or pending there, and some block of its store has justified
-  each such pair.
+- **A committee can have a single member**, as today's setup allows. Then the proposer's own vote is three quarters, and the
+  node can lock its block and sign with the lock at the start of the slot. A larger committee cannot confirm that early. The
+  paper level allows it as one more way to sign (`Quick.signs`, `own_lone` in `Check/NodesPaper`), and a run of nodes does it
+  (`aloneOccurs` in `Check/NodesConfirm`). The link for ePBS allows it too (`Lone` in `Slots/EpbsLockSign`).
+- **The other assumptions on nodes** (`TodayRunAssumed`). Votes are ordered by the cut at which they were cast, so nobody has
+  its own vote before it casts it. A validator names a pair to finalize that is justified last on its chain, or pending
+  there. Some block of its store has justified each such pair, and this block lies below the lock or the root for which the
+  validator signs.
 - **Good slots** (`TodayRunGood`). What a node has when it confirms a block early came in the first 2 delays of the slot, and it
   has passed this on, so it reaches the others by 3 delays (`Quick.Arrive`).
 

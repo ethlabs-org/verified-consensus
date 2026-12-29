@@ -40,15 +40,4 @@ variable {sp : ACParams}
   {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Set (Fin sp.n)}
   {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n}
 
-/-- **The parent of an honest proposal is held at its cut** (`proposal_parent_held_from` at the
-Goldilocks requirements from the run's starts). -/
-theorem proposal_parent_held {ini : Fin sp.n → (goldilocksNode sp).State}
-    (hrun : GoldilocksRun proposer dg H tr ini)
-    (hnc : Compose.NoCollRun dg tr) {p : Fin sp.n} (hp : p ∈ H) {kX : Nat}
-    {X : AC.Blk sp.n (List (FG.Att sp.n))} (hX : tr.ProposesAt p kX X) :
-    ∃ Pr : AC.Blk sp.n (List (FG.Att sp.n)), X.parent = some Pr.root ∧
-      Pr ∈ (tr.state p kX).fg.tree :=
-  proposal_parent_held_from hrun.toLocalRun hrun.genesis_root_ok hnc hp
-    (Compose.requirements_from sp (hrun.vstart p)) hX
-
 end Consensus.Goldilocks.Healing

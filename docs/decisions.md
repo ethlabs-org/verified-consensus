@@ -4,6 +4,8 @@ This file gives the reasons behind the design choices of the model and of the re
 rules that hold now. The per-statement detail is in the mapping (`docs/goldilocks-mapping.md`) and the per-check
 detail in `TRUST.md`.
 
+Some entries name lemmas of the proofs that the layered model has replaced. Those lemmas are in the Git history, not in the tree.
+
 ## Finite healing windows pin maximum height and top status
 
 The generic healing milestone's `FrameWindow` pins `hmax = M`, the equivalence
@@ -295,7 +297,7 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
 - **The static adversary has no statement of its own.** Correctness is stated for growing faults, and constant faults
   are a special case. The regimes occur with constant faults too (`StaticFaults`, `Spec/Occurs`).
   Challenge certifies the Goldilocks headline under growing faults (`GoldilocksCorrect`,
-  `Statements/Correct`), proved by `Instances/Goldilocks/Proofs/Growing/Obligations`.
+  `Statements/Correct`), proved from the layered model (`layers/CERTIFIED.md`).
   Each growing-fault milestone is a milestone of its own, `Instances/Goldilocks/Proofs/Growing/<M>`, entered
   through its `Main`.
 - **Continuation is not part of correctness.** A hand-over after healing is a separate side property of one run:
@@ -310,12 +312,9 @@ caches and frame: the viability test, descendant guard, and `fg_to_ac` frame.
   ready-reader safety and the transaction liveness of the healthy guarantees. It is an untrusted milestone statement:
   not trusted, not in the spec snapshots, not reached by Challenge, and not part of `GoldilocksCorrect` or
   `EpbsCorrect`. A hand-over at or after the horizon is the healthy regime, for any protocol
-  (`Continues.of_healthy`). Before the horizon, both proofs start from the chain healed by `T`:
-  - Goldilocks (`Instances/Goldilocks/Proofs/Growing/Continuation`) seeds a sleepy invariant there, whose reads give
-    safety from the heal point and whose inclusion gives liveness for the deadlines after `T`; the healthy prefix gives
-    the deadlines up to `T`.
-  - ePBS (`Instances/EpbsGoldilocks/Proofs/Continuation`) has no second invariant. Its proofs of the sleepy regime take
-    a start (`Start`, `SleepyFrom`): genesis, or an honest proposal that heals the run (`exists_start`).
+  (`Continues.of_healthy`). Both proofs come from the layered model (`goldilocksContinues` in `Slots/TodayRunContinues`,
+  `epbsContinues` in `Slots/EpbsContinues`): recovery needs everybody awake only until the renewal, which is over by the
+  heal point. From there on the slots stay good, since in every committee the ready members outnumber the faulty ones.
 - **The hand-over regime occurs for both protocols by one proof** (`HandoverOccurs.of_causal`): canonical runs in which,
   after `T`, one validator sleeps or a third are compromised. It needs one leader per slot, committees of one
   specification, and that nobody is slashable in a run where nobody signs outside the protocol.
@@ -951,12 +950,11 @@ recorded reason says so. The rules are in `specs/epbs-goldilocks/tex/spec.tex`.
   release gaps 0, `c = fgSlots`: at `fgSlots = 2` its window is `[0, 2, 4, 6]`.
 - **Leaders in any slots.** The final ledger needs no fixed pattern: `LedInTime` asks that every `X` slots have a start
   from which the honest leaders of the next `L` slots, wherever they are, come in time
-  (`goldilocks_finalLive_of_ledInTime`). This is the premise for leaders drawn at random. A recurring pattern that
+  (`goldilocksFinalTimely` in `Slots/Certified` of the layers). This is the premise for leaders drawn at random. A recurring pattern that
   comes in time is a case of it (`PatternRecurrence.ledInTime`), and the proof reads only `LedInTime`.
-- **ePBS.** The ePBS proofs use the same window (`RunLedInTime`, `Lemmas/RegimeStatements`). Healing needs
-  `c ≤ δ_t` and `δ_t ≥ 6` (`HealTimeout`), and the guarantees with the four leaders hold for `2c ≤ δ_t` (`healthyCorrect`),
-  while the certified statement asks for `3c ≤ δ_t`. `finalLive_of_ledInTime` is the final ledger when leaders
-  come in time and good slots recur: the first slot of a window needs an honest leader, a leader directly before the
+- **ePBS.** The ePBS proofs use the same window (`RunLedInTime`, `Lemmas/RegimeStatements`). The guarantees with the four leaders
+  hold for `2c ≤ δ_t` and `δ_t ≥ 6` (`epbsHealthyCorrect` in `Slots/Certified` of the layers), while the certified statement asks
+  for `3c ≤ δ_t`. `epbsFinalTimely`, in the same file, is the final ledger when leaders come in time and good slots recur: the first slot of a window needs an honest leader, a leader directly before the
   last slot does not count, and the others may be anywhere. At `fgSlots = 2` the two bounds are the same.
   **Not covered: validators that vote once per round.** The ePBS model has no such schedule. Every validator
   reports at every slot's close, so `c = fgSlots` counts only the delivery of a vote, and nothing here is proved for a
@@ -990,7 +988,7 @@ recorded reason says so. The rules are in `specs/epbs-goldilocks/tex/spec.tex`.
   roots and not trusted surface: a reader of a headline does not need them. The other ePBS claims (G4(b), G4(c), G5, economics) stay proved
   lemmas.
   Reason: keep the trusted surface to the generic definition
-  of a correct protocol and the headlines. The Goldilocks milestones (`MeetsObligations`, M₁, FGStore, ACBase, ACSteps, Compose, Persist, Regimes,
+  of a correct protocol and the headlines. The Goldilocks milestones (M₁, FGStore, ACBase, ACSteps, Compose, Persist, Regimes,
   Service, Healing) and the other ePBS milestones are means to the headlines, not claims a reviewer must read.
   - They stay proved and built as ordinary lemmas, but are not comparator roots and not trusted: their statement
     modules, and every declaration of the instance Spec that only they reach (a compiled walk of the statement
@@ -1004,13 +1002,7 @@ recorded reason says so. The rules are in `specs/epbs-goldilocks/tex/spec.tex`.
   - The milestones stay gated: `ConsensusLeanTest/MilestoneAxioms.lean` states and axiom-pins each, and check.sh
     step 3b audits every declaration of the library. Their mapping rows read
     "proved (lemma)".
-- **`MeetsObligations` is proved, not certified.** It says that the node, written as a chain shape, meets the obligations of
-  a chain shape. By itself it does not say that Goldilocks is correct: that step is `Review.ObligationsSufficient`. The
-  headline states correctness directly, on runs with forged signatures too, and needs neither statement, so certifying
-  `MeetsObligations` would only add the chain shapes, the systems and their regimes to what a reader must check. The proof
-  of the headline still goes through it, and `ConsensusLeanTest/MilestoneAxioms.lean` pins its type and axioms.
-- **The headline is stated for growing faults.** No constant-fault form of `GoldilocksCorrect` or `MeetsObligations` is
-  stated, and the realizability witness of `MeetsObligations` reads that statement directly.
+- **The headline is stated for growing faults.** No constant-fault form of `GoldilocksCorrect` is stated.
 - **`AsChainShape` keeps its `stock` defaults.** The API of `Spec/Engine` and `Milestones/AsChainShape` defaults its vote binding to
   `stock` at its optional vote-binding parameters (the section variables of `Spec/Engine/{Wire,Node}` and of `AsChainShape`, and the
   named defaults). The certified statements state their binding
@@ -1020,9 +1012,9 @@ recorded reason says so. The rules are in `specs/epbs-goldilocks/tex/spec.tex`.
 - **The headline statement `GoldilocksCorrect`** is certified: for every setup
   with the stock quorum rule, the Goldilocks family is always correct and is correct when sleepy, at the numbers of
   `goldilocksSleepyAdvert S`, and for every assumption set it has the optimal fault-tolerance fractions and is correct
-  when healthy, at the numbers of `goldilocksAdvert A`. The healthy guarantees come from `MeetsObligations` and
-  `Review.ObligationsSufficient`; the guarantees on every run are proved from the rules of a run (`Proofs/Always`), and
-  the sleepy ones without a timing assumption (`Lemmas/Growing/Obligations/SleepyRows`). The headline states correctness
+  when healthy, at the numbers of `goldilocksAdvert A`. The proof goes through the
+  layered model (`layers/CERTIFIED.md`); the guarantees on every run are proved from the rules of a run (`Proofs/Always`).
+  The headline states correctness
   and optimality in one place, so a reader need not compose statements.
 - **The statements about a changing validator set name no Goldilocks node.** `Spec/Dynamic/Correct` reads a protocol only
   through a `SetView`: the steps that it takes by counting finality votes, and the sets that decide each step. The steps
@@ -1032,14 +1024,14 @@ recorded reason says so. The rules are in `specs/epbs-goldilocks/tex/spec.tex`.
 - **Three facts about blocks are proved but not certified**, because the generic statement knows no blocks and no
   guarantee about the ledgers needs them: an honest proposer includes only requests that it received; a final read
   contains every transaction of the finalized blocks and, in Goldilocks, nothing else; and no block takes a change of the
-  set back. For Goldilocks the older headline `GoldilocksDynastyCorrect` states them. For ePBS
+  set back. For Goldilocks the lemmas are `goldilocks_included`, `goldilocks_shared_accountable` (its part `ExactRead`)
+  and `dynasty_forward`. For ePBS
   `EpbsBlockFacts` states the last two (`Milestones/TableRule/Epbs`). The first does not hold there: the input of a block
   is the payload that it builds on, so an honest proposer passes on requests that it may never have received.
 - **Static correctness stands on its own.** No static module may import a module about a changing set
   (`[[independence]]` in `scripts/boundaries.toml`), and `Challenge` states the two kinds in separate sections. `Solution`
-  imports both, because it proves every certified statement. The older dynasty statements read the property table
-  `RunTable` (`Milestones/TableRule/RunTable`), which no certified statement uses; `RunTable.of_groups` derives it from
-  `AlwaysRun`, `SleepyRun` and `HealthyRun` on every run without a forged signature.
+  imports both, because it proves every certified statement. Lemmas about a changing set read the property table
+  `RunTable` (`Milestones/TableRule/RunTable`), which no certified statement uses.
 - **Non-framing is the protocol's obligation; the engine has no slashing protection.** `releaseAll` checks only
   carried objects. `ShapeObligations` requires `GuardIdleAlways F`:
   on every valid run of the compiled family no candidate fails `protects` (`Run.GuardIdle`, `Milestones/Guard`),

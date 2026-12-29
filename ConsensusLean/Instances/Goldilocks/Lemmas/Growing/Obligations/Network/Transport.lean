@@ -6,7 +6,7 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Simul
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Run
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.NoColl
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Attestations
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Forward.Receipt
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Core
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Forward.Accepted
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Forward.Tick
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.Forward.AtAcceptance
@@ -15,15 +15,13 @@ public import ConsensusLean.Instances.Goldilocks.Results.Spec.NodeCanonicalTrace
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.LocalFacts
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.UpTo
 import ConsensusLean.ProtocolBlocks.Lemmas.Growing.Compose.Retention
-import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Core
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.NodeDeliveryOrigin
 import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Handlers
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.DeadlineWake
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.Deadline
-import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.Holding
+import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.ProcessingCut
 import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.OwnReleaseProcessing
-import ConsensusLean.Lemmas.Tactic.Linarith
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.HeldRefusal
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.HeldFlush
 import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.HeldSign
@@ -101,60 +99,6 @@ private theorem deadline_awake_interval
     (hr.awake_of_call y j hy hj) (fun u => hr.restart_at_wake y u _ hy)
     (fun k hk hkj => hr.sleep_of_restart y k (hr.antitone hkj hy) hk) hτ Δ
   exact ⟨a, hτa, heq, fun u hau huj => (simTrace_awake_iff e rho y u).mp (hw u hau huj) |>.1⟩
-
-/-- A published non-FG object is held strictly before the reading cut's deadline.
-The service function is supplied by `SyncUntil` or `PSync`; in the latter case the
-effective send time is at least GST, so the start supplied to the log is also at least GST. -/
-private theorem publication_held_before_deadline
-    (hr : Growing.LocalRun proposer (digestOf e rho) (honestKeysAt rho) sg (simTrace e rho) ini)
-    (hΔ : E.ΔAC ≤ p.Δ) {b : Time} (hbh : b ≤ rho.horizon)
-    {y : Fin (Fintype.card V)} {j : Nat} {σ : Time}
-    {o : (Model.protoOf (compiled F) E).Object}
-    (hnet : ∀ a, σ ≤ a → a + E.ΔAC - 1 ≤ b → a + E.ΔAC - 1 ≤ rho.horizon →
-      rho.key y ∉ rho.faultyAt (a + E.ΔAC - 1) →
-      rho.point.AwakeOnClosed (rho.key y) a (a + E.ΔAC - 1) →
-      rho.log.Held rho.point (rho.key y) o (a + E.ΔAC - 1))
-    (hy : y ∈ honestKeysAt rho ((simTrace e rho).time j)) (hj : (simTrace e rho).IsCall y j)
-    (hσ : 0 ≤ σ) (hb : (simTrace e rho).deadline y j σ p.Δ ≤ b)
-    (hd : (simTrace e rho).deadline y j σ p.Δ ≤ (simTrace e rho).time j) :
-    ∃ d, rho.log.Held rho.point (rho.key y) o d ∧ d < (simTrace e rho).deadline y j σ p.Δ :=
-  CommLog.held_before_deadline_of_awake hΔ hbh hnet
-    (fun _ hdj hdh => not_faulty_of_mem_honestKeysAt hy hdj hdh)
-    (deadline_awake_interval hr hy hj hσ p.Δ) hb hd
-
-/-- The holding step before the stop, keeping the original send time. -/
-theorem publication_held_before_syncUntil
-    (hr : Growing.LocalRun proposer (digestOf e rho) (honestKeysAt rho) sg (simTrace e rho) ini)
-    (hΔ : E.ΔAC ≤ p.Δ) {b : Time} (hbh : b ≤ rho.horizon)
-    (hnet : rho.log.SyncUntil rho.point b) {x y : Fin (Fintype.card V)} {j : Nat} {τ : Time}
-    {o : (Model.protoOf (compiled F) E).Object}
-    (hrel : rho.releases (rho.key x) o τ) (hx : rho.key x ∉ rho.faultyAt τ)
-    (hrow : ¬ rho.log.slow o)
-    (hy : y ∈ honestKeysAt rho ((simTrace e rho).time j)) (hj : (simTrace e rho).IsCall y j)
-    (hτ : 0 ≤ τ) (hb : (simTrace e rho).deadline y j τ p.Δ ≤ b)
-    (hd : (simTrace e rho).deadline y j τ p.Δ ≤ (simTrace e rho).time j) :
-    ∃ d, rho.log.Held rho.point (rho.key y) o d ∧ d < (simTrace e rho).deadline y j τ p.Δ :=
-  publication_held_before_deadline hr hΔ hbh
-    (fun a ha hb hh hy hw => hnet.msgs _ _ _ hrel hx hrow _ a ha hb hh hy hw) hy hj hτ hb hd
-
-/-- The holding step after the stop, with the effective time `max τ g`. -/
-theorem publication_held_before_psync
-    (hr : Growing.LocalRun proposer (digestOf e rho) (honestKeysAt rho) sg (simTrace e rho) ini)
-    (hΔ : E.ΔAC ≤ p.Δ) {g : Time} (hnet : rho.log.PSync rho.point g)
-    {x y : Fin (Fintype.card V)} {j : Nat} {τ : Time}
-    {o : (Model.protoOf (compiled F) E).Object}
-    (hrel : rho.releases (rho.key x) o τ) (hx : rho.key x ∉ rho.faultyAt τ)
-    (hrow : ¬ rho.log.slow o)
-    (hy : y ∈ honestKeysAt rho ((simTrace e rho).time j)) (hj : (simTrace e rho).IsCall y j)
-    (hτ : 0 ≤ τ) (hb : (simTrace e rho).deadline y j (max τ g) p.Δ ≤ rho.horizon)
-    (hd : (simTrace e rho).deadline y j (max τ g) p.Δ ≤ (simTrace e rho).time j) :
-    ∃ d, rho.log.Held rho.point (rho.key y) o d ∧
-      d < (simTrace e rho).deadline y j (max τ g) p.Δ := by
-  apply publication_held_before_deadline hr hΔ le_rfl _ hy hj (hτ.trans (le_max_left _ _)) hb hd
-  intro a ha _ hh hy hw
-  have h := hnet.msgs _ _ _ hrel hx hrow (rho.key y) a ((le_max_left τ g).trans ha)
-  simp only [max_eq_left ((le_max_right τ g).trans ha)] at h
-  exact h hh hh hy hw
 
 end Consensus.Goldilocks.NodeAsChainShape.CanonicalTrace
 

@@ -1,7 +1,8 @@
 module
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Healing.Run
 public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Regimes.Growing
-public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Compose.Growing.Persist
+public import ConsensusLean.Instances.Goldilocks.Milestones.Statements.Compose.Growing.Run
+public import ConsensusLean.ProtocolBlocks.Milestones.Statements.FGStore.Growing
 
 @[expose] public section
 
@@ -34,66 +35,6 @@ namespace Consensus.Goldilocks.Healing.Growing
 
 open AC (ACParams Payload gbar declaredSupportVotes)
 open Regimes.Growing (hold)
-
-section Vocabulary
-
-variable {P : Params} {A : NodeAC P} (tr : RunTrace A) (H : Time → Set (Fin P.n))
-
-/-- `H_z` under growing faults: the greatest `Σ.h_max` that a node had by `c_z` while it was honest
-(`t` is a time at which it was honest). A node compromised by `c_z` counts with what it held before:
-otherwise a row that it signed before `c_z` could be above `H_z`, with no signer honest at `c_z`.
-For a fixed honest set, in a run with a cut after `c_z`, this is the greatest `Σ.h_max` after all
-events at `c_z`. -/
-noncomputable def HZ (g : Time) : Nat :=
-  sSup {h | ∃ y j t, 0 ≤ t ∧ t ≤ cutZ P g ∧ (∀ k < j, tr.time k ≤ t) ∧ y ∈ H t ∧
-    (tr.state y j).fg.hmax = h}
-
-/-- **The reset `a_z`** under growing faults: the first time at which a validator honest at its
-signing and at `c_z` signs an attestation whose height pair has height `H_z + 1`. Honesty at `c_z`
-follows from honesty at the signing: such a row is above `H_z`, so it is signed after `c_z`. -/
-def IsReset (g a : Time) : Prop :=
-  (∃ y k att, y ∈ H (max (cutZ P g) (tr.time k)) ∧ tr.SignAt y k att ∧
-      att.h = HZ tr H g + 1 ∧ tr.time k = a) ∧
-    ∀ y k att, y ∈ H (max (cutZ P g) (tr.time k)) → tr.SignAt y k att →
-      att.h = HZ tr H g + 1 → a ≤ tr.time k
-
-/-- **A start for the floors after the reset**: a time `a` after `c_z`, with the reset at most `lag`
-after it and by `b`. A slow lock written just after the reset has its window from before the reset.
-The window has to start after `c_z`, not after the reset. So with `lag` as long as the window, the
-floors count from `a`, up to a window earlier than the reset. -/
-structure ResetWithin (lag g b a : Time) : Prop where
-  cutZ_lt : cutZ P g < a
-  le : a ≤ b
-  reset : ∃ t, IsReset tr H g t ∧ t ≤ a + lag ∧ t ≤ b
-
-/-- **`Catch(κ)` over a run** under growing faults: a block accepted at a time `< ḡ` by a node
-honest at its acceptance is accepted before `ḡ + κ` by every validator `y` honest at `ḡ + κ` whose
-`Σ.F` at `ḡ + κ` it extends. -/
-def CatchRun (g κ : Time) : Prop :=
-  ∀ x i B, x ∈ H (tr.time i) → tr.AcceptAt x i B → tr.time i < gbar g →
-    ∀ y j, y ∈ H (gbar g + κ) → tr.FirstCutFrom j (gbar g + κ) →
-      Anc (tr.HonestBlocksAt H) (tr.state y j).fg.F B → ∃ k < j, tr.AcceptAt y k B
-
-/-- No restart after `t` of a node honest at its restart. -/
-def NoRestartAfter (t : Time) : Prop :=
-  ∀ y k, y ∈ H (tr.time k) → tr.RestartAt y k → tr.time k ≤ t
-
-end Vocabulary
-
-section Goldilocks
-
-variable {sp : ACParams}
-  (tr : GoldilocksTrace sp) (H : Time → Set (Fin sp.n))
-
-/-- **A high origin** `(B, j)` under growing faults: written by `x` honest at its write and at
-`c_z`. Its block is above `H_z`, so a write by an honest `x` is after `c_z`. -/
-def HighOrigin (g : Time) (x : Fin sp.n) (i j : Nat) (B : AC.Blk sp.n (List (FG.Att sp.n))) :
-    Prop :=
-  x ∈ H (max (cutZ sp.toParams g) (tr.time i)) ∧ tr.JoinedAt x (tr.time i) ∧
-    (∃ CV, Compose.StoredFastLockAt tr x i j B CV) ∧
-    HZ tr H g + 1 ≤ ((tr.state x i).fg.σ B.root).h
-
-end Goldilocks
 
 /-- **G1.9 (b) under growing faults, cache acceptance.** In a Goldilocks run under growing
 faults, from any starts, under `NoColl`: at every acceptance of a block `B` by a node honest at

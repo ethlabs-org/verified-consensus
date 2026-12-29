@@ -1,9 +1,11 @@
 module
+public import ConsensusLeanLayers.Slots.EpbsAgree
 public import ConsensusLeanLayers.Slots.EpbsShownObligations
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.ReadPoint
 import ConsensusLeanLayers.Slots.EpbsClock
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Reductions.Safety
-import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.SleepyRows.Ledger
+public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Correct
+import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.PayloadInclusion.Chain
 import ConsensusLean.Instances.EpbsGoldilocks.Proofs.LocalReadPoint.Main
 
 public section
@@ -12,8 +14,9 @@ public section
 
 A user reads the chain of the place that is shown, at whatever node. The library says what this
 means for the ledger, in terms of ancestry among the blocks that honest nodes held. `ancestry` says
-that this is the order of places. So a higher place gives a longer ledger (`read_mono`), and the
-transactions of a block at or below the place are in it (`mem_read`). -/
+that this is the order of places. So a higher place is a later tip (`extends_mono`) and gives a
+longer ledger (`read_mono`), and the transactions of a block at or below the place are in it
+(`mem_read`). Users who agree on tips read a safe ledger (`ReadsAgree.readySafe`). -/
 
 set_option linter.style.longLine false
 
@@ -24,13 +27,25 @@ open Consensus EpbsGoldilocks Model Blocks Chain Epbs TodayEpbs
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] [Nonempty V] {r : (epbsSystem ep V).Run}
 
 /-- The state of an honest node at a cut is in order. -/
-private theorem good_honest (hc : Clean r) {v : V} {i : Nat} (h : HonestCut r v i) : Good (r := r) (r.2.cutTime i) ⟨(Reads.atCut r v i).node.ac, (Reads.atCut r v i).node.fg⟩ :=
+private theorem good_honest (hc : Faithful r) {v : V} {i : Nat} (h : HonestCut r v i) : Good (r := r) (r.2.cutTime i) ⟨(Reads.atCut r v i).node.ac, (Reads.atCut r v i).node.fg⟩ :=
   good_atCut hc.exec h.1 (cutTime_pos hc.exec h.1) (fun k hk => cutTime_up hc.exec (i := k + 1) hk h.1) h.2
+
+omit [Nonempty V] in
+/-- **A later tip gives a longer ledger**, also at another node. -/
+theorem read_extends (hc : Faithful r) {u v : V} {i j : Nat} (hu : HonestCut r u i) (hv : HonestCut r v j) (h : RunExtends r (confirmedReadAtCut r u i) (confirmedReadAtCut r v j)) :
+    (reads r.2).read Output.confirmed u i <+: (reads r.2).read Output.confirmed v j :=
+  (confirmed_ledger_prefix localReadPoint).prefix r hc.exec hc.digests u v i j hu hv h
+
+omit [Nonempty V] in
+/-- **Users who agree on tips read a safe ledger.** -/
+theorem ReadsAgree.readySafe (hc : Faithful r) {t₀ : Time} (h : ReadsAgree r t₀) : (reads r.2).ReadySafe (catchUp r) .confirmed t₀ :=
+  ⟨fun u v i j hi hj hu hv => (h.compatible u v i j hi.2 hj.2 ⟨hi.1, hu⟩ ⟨hj.1, hv⟩).imp (read_extends hc ⟨hi.1, hu.1⟩ ⟨hj.1, hv.1⟩) (read_extends hc ⟨hj.1, hv.1⟩ ⟨hi.1, hu.1⟩),
+    fun v i j hi hij hj hu hv => read_extends hc ⟨hi.1, hu.1⟩ ⟨hj.1, hv.1⟩ (h.grows v i j hij hi.2 ⟨hi.1, hu⟩ ⟨hj.1, hv⟩)⟩
 
 variable [Ordered r]
 
 /-- **The order of places is ancestry** among the blocks that an honest node has, if the higher place is one of them. -/
-theorem ancestry_in (hc : Clean r) {v : V} {i : Nat} (hi : HonestCut r v i) {Ψ : Frame (Fintype.card V)} (hΨ : (Reads.atCut r v i).node.fg.tree ⊆ Ψ.tree) {x y : Node} (hy : ∃ B ∈ (Reads.atCut r v i).node.fg.tree, B.root = y.root) (hle : spot r x ≤ spot r y) : Extends Ψ x y := by
+theorem ancestry_in (hc : Faithful r) {v : V} {i : Nat} (hi : HonestCut r v i) {Ψ : Frame (Fintype.card V)} (hΨ : (Reads.atCut r v i).node.fg.tree ⊆ Ψ.tree) {x y : Node} (hy : ∃ B ∈ (Reads.atCut r v i).node.fg.tree, B.root = y.root) (hle : spot r x ≤ spot r y) : Extends Ψ x y := by
   have h := good_honest hc hi
   obtain ⟨D, hD, e⟩ := hy
   obtain ⟨b, q⟩ := y
@@ -89,23 +104,27 @@ theorem ancestry_in (hc : Clean r) {v : V} {i : Nat} (hi : HonestCut r v i) {Ψ 
     · exact absurd (h2.eq_or_lt.resolve_right (hcov.2 h5) ▸ hcov.1) (h1.2 hlt')
 
 /-- Ancestry among the blocks that honest nodes held. -/
-theorem ancestry (hc : Clean r) {v : V} {i : Nat} (hi : HonestCut r v i) {x y : Node} (hy : ∃ B ∈ (Reads.atCut r v i).node.fg.tree, B.root = y.root) (hle : spot r x ≤ spot r y) : RunExtends r x y :=
+theorem ancestry (hc : Faithful r) {v : V} {i : Nat} (hi : HonestCut r v i) {x y : Node} (hy : ∃ B ∈ (Reads.atCut r v i).node.fg.tree, B.root = y.root) (hle : spot r x ≤ spot r y) : RunExtends r x y :=
   let ⟨D, hD, _⟩ := hy
   ⟨D, (good_honest hc hi).honest hD, ancestry_in hc hi (Ψ := ⟨HonestBlocks r, D, ∅⟩) (good_honest hc hi).honest hy hle⟩
 
+/-- **A higher place is a later tip**, also at another node. -/
+theorem extends_mono (hc : Faithful r) {u v : V} {i j : Nat} (hv : HonestCut r v j) (h : shown r u i ≤ shown r v j) : RunExtends r (confirmedReadAtCut r u i) (confirmedReadAtCut r v j) :=
+  ancestry hc hv (localReadPoint.held r hc.exec v j hv) h
+
 /-- **A higher place gives a longer ledger**, also at another node. -/
-theorem read_mono (hc : Clean r) {u v : V} {i j : Nat} (hu : HonestCut r u i) (hv : HonestCut r v j) (h : shown r u i ≤ shown r v j) : (reads r.2).read Output.confirmed u i <+: (reads r.2).read Output.confirmed v j :=
-  (confirmed_ledger_prefix localReadPoint).prefix r hc.exec hc.digests u v i j hu hv (ancestry hc hv (localReadPoint.held r hc.exec v j hv) h)
+theorem read_mono (hc : Faithful r) {u v : V} {i j : Nat} (hu : HonestCut r u i) (hv : HonestCut r v j) (h : shown r u i ≤ shown r v j) : (reads r.2).read Output.confirmed u i <+: (reads r.2).read Output.confirmed v j :=
+  read_extends hc hu hv (extends_mono hc hv h)
 
 /-- **The ledger follows the place that is shown.** -/
 theorem ledgerRead : LedgerRead r := fun hc _ _ _ _ hi hj hu hv => read_mono hc ⟨hi, hu⟩ ⟨hj, hv⟩
 
-/-- **The transactions of a block are in the ledger** of every ready reader whose place is at the block or above it. -/
-theorem mem_read (hc : Clean r) {k : Nat} {B : Beacon (Fintype.card V)} (hB : Proposed ep r k B) (h0 : 0 < B.slot) {v : V} {t : Time} (hv : ReadyRead ep r v t)
-    (h : (⟨⟨B.root⟩, .open⟩ : Spot r) ≤ shown r v ((reads r.2).endCut t)) {x : Tx} (hx : x ∈ decodeTxs B.input) : x ∈ (reads r.2).readAt Output.confirmed v t := by
+/-- **What a good builder's payload brings is in the ledger** of every ready reader whose place is at this payload or above it: all transactions that were available for its slot. -/
+theorem mem_read (hc : Faithful r) {B : Beacon (Fintype.card V)} (hB : B ∈ HonestBlocks r) (h0 : B.slot ≠ 0) (hP : ∃ P : Envelope (Fintype.card V), P.Binds B id) (good : GoodBuilder r.2 B) {v : V} {t : Time} (hv : ReadyRead ep r v t)
+    (h : (⟨⟨B.root⟩, .paid⟩ : Spot r) ≤ shown r v ((reads r.2).endCut t)) {x : Tx} (hx : Available r.2 x B.slot) : x ∈ (reads r.2).readAt Output.confirmed v t := by
   have hi : HonestCut r v (((epbsSystem ep V).trace r).endCut t) := hv.honestEndCut
-  obtain ⟨s, hs⟩ := confirmed_proposal_onChain localReadPoint ⟨hc.exec, hc.digests⟩ hB hv (ancestry (x := ⟨B.root, .pending⟩) hc hi (localReadPoint.held r hc.exec v _ hi) h)
-  exact mem_readAt_of_onChain h0 hs hx
+  obtain ⟨A, hA, hA0, -, hxA, hAt⟩ := good.full ⟨hc.exec, hc.digests⟩ hB h0 hP hx (ancestry (x := ⟨B.root, .full⟩) hc hi (localReadPoint.held r hc.exec v _ hi) h)
+  exact mem_confirmed_of_payload ⟨hc.exec, hc.digests⟩ hA hA0 hv hAt hxA
 
 end Consensus.Layers.Slots.EpbsRun
 end

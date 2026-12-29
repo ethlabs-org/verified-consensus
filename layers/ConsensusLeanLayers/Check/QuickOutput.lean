@@ -38,9 +38,9 @@ namespace Turn
 variable {s lo : Nat} (T : Turn k c committee rank Φ dom q r s lo)
 include T
 
-/-- **A head extends a block that enough votes are for**, if finality does not rule it out and no live lock is against it. -/
+/-- **A head extends a block that wins**, if finality does not rule it out and no live lock is against it. -/
 theorem head_ge {live : Set B} {v t H C} (e : slotAt t = s) (hr : OneChain C (Φ v t).root) (hfit : (Φ v t).root ≤ C → (Φ v t).Fits C) (hl : ∀ X ∈ live, OneChain C X)
-    (votes : (Φ v t).root ≤ C → Majority count s (r.look v s (t - 4 * s) t).resolved (r.look v s (t - 4 * s) t).all C ∨ Heavy count committee s (r.look v s (t - 4 * s) t) C) (hH : Today.HeadFrom rank r Φ live v t H) : C ≤ H := by
+    (votes : (Φ v t).root ≤ C → Wins count s (r.look v s (t - 4 * s) t) C) (hH : Today.HeadFrom rank r Φ live v t H) : C ≤ H := by
   have ht := T.chain.tree
   have hroot := root_le_head hH
   rcases hr with hr | hRC
@@ -60,35 +60,23 @@ theorem head_ge {live : Set B} {v t H C} (e : slotAt t = s) (hr : OneChain C (Φ
   · have cr : ∀ D, X < D → D ≤ C → D ∈ (forHead Φ (fun _ _ => Set.univ) v s t).cross := fun D h1 h2 => by
       rw [Today.forHead_univ]
       exact cross_between hin (hRX.trans h1.le) h2
-    have hl := T.looked (show Backed (r.look v s (t - 4 * s) t).all (r.seen v s (t - 4 * s)) from backed_of le_rfl) T.from'
-    rcases hm with hm | hm
-    · exact walk_le (walkPasses V B count rank _ _ s _ X C H₀ look_sub T.counts ht ((T.finite v _).subset forHead_sub) hle hm cr hw he).2
-    · exact walk_le (heavy_passes look_sub T.counts ht ((T.finite v _).subset forHead_sub) hle hl.1 hl.2 hm cr hw he).2
+    exact walk_le (wins_passes look_sub T.counts ht ((T.finite v _).subset forHead_sub) hle hm cr hw he).2
   · exact (hin.trans hRX).trans (walk_le hw)
 
-/-- What all voted for has a majority at any later moment of the slot. -/
-theorem look_all {v t d C} (hC : (r.outcome (wide k c committee rank Φ dom q)).AllVoteFor s C) (hv : v ∈ r.up s d) (h2 : 2 ≤ d) (h6 : d ≤ 6) (ht : 4 * s + 2 ≤ t) (hr : (Φ v t).root ≤ C) : Majority count s (r.look v s d t).resolved (r.look v s d t).all C :=
-  T.counted.all s C T.good.toOnTime hC v (T.chain.before s 2 d h2 hv) t ht (fun y hy => hr.trans (hC y hy)) v d _ _ (resolved_mono T.chain hv h2 h6 le_rfl) (backed_of le_rfl)
+/-- What all voted for wins at any later moment of the slot. -/
+theorem look_all {v t d C} (hC : (r.outcome (wide k c committee rank Φ dom q)).AllVoteFor s C) (hv : v ∈ r.up s d) (h2 : 2 ≤ d) (h6 : d ≤ 6) (ht : 4 * s + 2 ≤ t) (hr : (Φ v t).root ≤ C) : Wins count s (r.look v s d t) C :=
+  Majority.wins <| T.counted.all s C T.good.toOnTime hC v (T.chain.before s 2 d h2 hv) t ht (fun y hy => hr.trans (hC y hy)) v d _ _ (resolved_mono T.chain hv h2 h6 le_rfl) (backed_of le_rfl)
 
-/-- And what a node confirmed early is backed by its own votes. -/
-theorem look_own {v t d C} (hC : ∃ w ∈ q.all v s, C ≤ w.block) (hv : v ∈ r.up s d) (h2 : 2 ≤ d) (h6 : d ≤ 6) (ht : 4 * s + 2 ≤ t) (hr : (Φ v t).root ≤ C) : Heavy count committee s (r.look v s d t) C := by
+/-- And what a node confirmed early wins by its own votes. -/
+theorem look_own {v t d C} (hC : ∃ w ∈ q.all v s, C ≤ w.block) (hv : v ∈ r.up s d) (h2 : 2 ≤ d) (h6 : d ≤ 6) (ht : 4 * s + 2 ≤ t) (hr : (Φ v t).root ≤ C) : Wins count s (r.look v s d t) C := by
   obtain ⟨w, hw, hCw⟩ := hC
   obtain ⟨n, rfl⟩ := T.start ⟨v, w, hw, hCw⟩
-  have h3 := (quick_allowed T.rule w hw).2
-  have g := T.rule.genuine v _ w hw
   have own : w.votes.all ⊆ r.seen v (n + 1) d := by
     rcases List.mem_append.1 hw with h | h
     · exact (T.rule.own v (n + 1) 1 (T.chain.before _ 1 d (by omega) hv) w h).trans (T.chain.keeps _ d h6 v hv 1 (by omega))
     · exact (T.rule.own v (n + 1) 2 (T.chain.before _ 2 d h2 hv) w h).trans (T.chain.keeps _ d h6 v hv 2 h2)
-  have h4 : backers w.votes w.block ∩ committee (n + 1) ⊆ (votedTwice (r.look v (n + 1) d t).all ∪ support (r.look v (n + 1) d t).resolved (r.look v (n + 1) d t).all C) ∩ committee (n + 1) := by
-    rintro y ⟨⟨X, hX, hLX⟩, hy⟩
-    refine ⟨?_, hy⟩
-    by_cases h5 : y ∈ votedTwice (r.look v (n + 1) d t).all
-    · exact Or.inl h5
-    · exact Or.inr ⟨⟨X, ⟨own (g.1 hX), T.chain.stores v _ _ (by omega) (T.blocks v n w hw _ hX), (T.chain.roots v _).le.trans (hr.trans (hCw.trans hLX))⟩, hCw.trans hLX⟩, once_iff.1 h5⟩
-  have h5 := Set.ncard_le_ncard h4 (Set.toFinite _)
-  unfold ThreeQuarters at h3
-  exact h3.trans (Nat.mul_le_mul_left 4 h5)
+  exact T.write_wins hw hCw (T.chain.genuine v _ d) (fun _ X hX hCX =>
+    ⟨own ((T.rule.genuine v _ w hw).1 hX), T.chain.stores v _ _ (by omega) (T.blocks v n w hw _ hX), (T.chain.roots v _).le.trans (hr.trans hCX)⟩) T.from'
 end Turn
 
 namespace Round
@@ -97,12 +85,9 @@ include T
 
 /-- Finality rules out nothing that is carried, until the vote of the next slot. -/
 theorem fits {v t C} (hv : v ∈ r.up s 2) (h1 : 4 * s + 2 ≤ t) (h2 : t ≤ 4 * (s + 1) + 1) (hC : Carried (wide k c committee rank Φ dom q) q r s C) (hr : (Φ v t).root ≤ C) : (Φ v t).Fits C := by
-  have h0 : (Φ v (4 * s + 2)).root ≤ (Φ v t).root := T.chain.climbs v _ _ h1
-  obtain ⟨M, ⟨hM, hrM⟩, top⟩ := greatest (S := {X | Carried (wide k c committee rank Φ dom q) q r s X ∧ (Φ v (4 * s + 2)).root ≤ X}) ((T.knows.finite v (4 * s + 2)).subset fun X hX => T.there hX.1 hv hX.2)
-    ⟨_, T.root v _ (by omega), le_rfl⟩ fun X hX Y hY => T.carried_one hX.1 hY.1
-  have hMs : M ∈ (Φ v t).stop := T.free v t h2 M (T.chain.stores v _ _ h1 (T.there hM hv hrM)) fun X hX =>
-    (T.carried_one hX (T.root v (4 * s + 2) (by omega))).elim (·.trans hrM) fun h => top ⟨hX, h⟩
-  exact Or.inl ⟨hr, M, hMs, top ⟨hC, h0.trans hr⟩⟩
+  refine T.known v hv t h1 h2 C (T.chain.stores v _ _ h1 (T.there hC hv ((T.chain.climbs v _ _ h1).trans hr))) (fun X hX => T.carried_one hC hX) fun u w hw => ?_
+  obtain ⟨x, hx, h⟩ := (T.sound (s + 1) (Nat.le_succ_of_le T.from')).voted u w hw
+  exact T.chain.tree _ _ _ (T.next (Or.inl hC) x hx) h
 
 /-- **The head of a reader** extends what all voted for, and what the reader confirmed early. -/
 theorem head {live : Set B} {v t H C} (e : slotAt t = s) (hv : v ∈ r.up s (t - 4 * s)) (hl : ∀ X ∈ live, Carried (wide k c committee rank Φ dom q) q r s X ∨ ∃ E ∈ q.all v (s + 1), X ≤ E.block) (hC : (r.outcome (wide k c committee rank Φ dom q)).AllVoteFor s C ∨ ∃ w ∈ q.all v s, C ≤ w.block) (hH : Today.HeadFrom rank r Φ live v t H) : C ≤ H := by
@@ -125,7 +110,7 @@ theorem head {live : Set B} {v t H C} (e : slotAt t = s) (hv : v ∈ r.up s (t -
     · exact T.carried_one cC h
     · obtain ⟨x, hx, h1⟩ := (T.sound (s + 1) (Nat.le_succ_of_le T.from')).voted v E hE
       exact T.chain.tree _ _ _ (T.next (Or.inl cC) x hx) (h.trans h1)
-  · exact hC.imp (fun hC => T.look_all hC hv (by omega) (by omega) t1 hr) fun hC => T.look_own hC hv (by omega) (by omega) t1 hr
+  · exact hC.elim (fun hC => T.look_all hC hv (by omega) (by omega) t1 hr) fun hC => T.look_own hC hv (by omega) (by omega) t1 hr
 end Round
 
 /-! ## Live locks -/
@@ -177,7 +162,7 @@ theorem live_from {v t X} (hX : X ∈ liveAt k c committee Φ q r (goldilocks k 
   · obtain ⟨M, hM, h2, -⟩ := after_older L hL
     exact Or.inl ⟨m, by omega, _, stock_holds (Or.inl hM), h.trans h2⟩
   · exact Or.inl ⟨m, by omega, _, stock_holds (Or.inr hL), h⟩
-  · exact Or.inl ⟨m + 1, by omega, _, Or.inr ⟨w, hw, rfl⟩, h⟩
+  · exact Or.inl ⟨m + 1, by omega, _, Or.inr (Or.inl ⟨w, hw, rfl⟩), h⟩
   · exact Or.inr (Or.inr ⟨m, e, h⟩)
 
 /-! ## The claims, if each settled slot is a round -/
@@ -506,7 +491,7 @@ end Setting
 /-- **Recovery of the output.** -/
 theorem outputRecovers : OutputRecovers V B k c := by
   intro committee rank r f justified K honest q head g H a Φ P o d hr some few hh off hren
-  have S : Setting k c g H committee rank r.domain r f justified K honest q := ⟨hr.ruled, given_from hr (fun s => (Set.ncard_pos (Set.toFinite _)).2 (some s)) few, off, hren.stayed, hren.old⟩
+  have S : Setting k c g H committee rank r.domain r f justified K honest q := ⟨⟨hr.ruled, given_from hr (fun s => (Set.ncard_pos (Set.toFinite _)).2 (some s)) few, off, hren.old⟩, fun s hs v hv i h1 h2 => (hren.stayed s hs v hv i h1 h2).imp_right (later_of (way := Way.walk rank) (dom := r.domain) hren.raised)⟩
   obtain ⟨j, N, hN⟩ := renewal_of (k := k) (c := c) (committee := committee) (way := Way.walk rank) (Φ := fun v t => (K v t).limits f) (dom := r.domain) (q := q) (r := r) (f := f) (H := H) hren.raised
   have D : Shown k c committee rank (lim f K) r.domain q r head 1 a (a + 1) g := S.shown_renewal hN hren.good hh
   refine ⟨⟨D.hasAll, D.live', fun p X hX => D.safe (by have := hX.1.2.1; omega) fun u t C h1 h2 h3 h4 => ?_⟩, fun v s C hs hC t h1 h2 h3 => ?_⟩
@@ -585,13 +570,14 @@ theorem Shown.survives {head : V → Nat → B} (D : Shown k c committee rank Φ
       · obtain ⟨x, hx, h4⟩ := (G.sound (p + 1)).voted v E hE
         exact ht _ _ _ (hA (p + 1) (by omega) (by omega) x hx) (h3.trans h4)
     have t1 : 4 * slotAt t + 2 ≤ t ∧ t ≤ 4 * slotAt t + 5 := by unfold slotAt at h5 ⊢; omega
-    refine ⟨?_, T.head_ge rfl one (fun hr => ?_) (fun X hX => ?_) (fun hr => Or.inl (T.look_all (hA _ (by omega) (by omega)) h7.1 (by omega) (by omega) t1.1 hr)) (D.heads v t h7)⟩
+    refine ⟨?_, T.head_ge rfl one (fun hr => ?_) (fun X hX => ?_) (fun hr => T.look_all (hA _ (by omega) (by omega)) h7.1 (by omega) (by omega) t1.1 hr) (D.heads v t h7)⟩
     · rcases count_rec G N conf with h3 | h3
       · exact (h3.trans (h.climbs v _ _ (by omega))).trans (root_le_orRoot _ _ _)
       · exact kept_of G N one (by rw [ep]; exact h3) fun _ w hw => quick (List.mem_append_left _ hw)
     · have there := T.there (Or.inl (hA _ (by omega) (by omega))) (h.before _ 2 _ (by omega) h7.1) ((h.climbs v _ _ t1.1).trans hr)
-      have := G.law.stays v (slotAt t + 1) t (by omega) (4 * slotAt t + 2) t1.1 C (Or.inl there) (Th.uncontested le_rfl) Set.univ (fun _ _ _ _ => trivial) trivial fun _ _ _ _ _ _ => trivial
-      rwa [inside_univ] at this
+      exact G.late v (slotAt t + 1) t (by omega) (4 * slotAt t + 2) t1.1 C there (Th.uncontested le_rfl) fun u w hw =>
+        let ⟨x, hx, h3⟩ := (G.sound (slotAt t + 1)).voted u w hw
+        ht _ _ _ (hA _ (by omega) le_rfl x hx) h3
     · rcases live_from hX with ⟨i, hi, Y, hY, h3⟩ | ⟨-, E, hE, h3⟩ | ⟨p', e', R, hR, h3⟩
       · exact one_down ht (Th.fit i (by omega) v Y hY) le_rfl h3
       · exact one_down ht (quick (List.mem_append_left _ hE)) le_rfl h3
@@ -695,10 +681,11 @@ theorem live_finite (G : Given k c committee rank Φ dom q r) (fin : ∀ X : B, 
   refine ((Set.finite_Iio (slotAt t + 2)).biUnion fun j _ => h1 j).subset fun X hX => ?_
   have put : ∀ j < slotAt t + 2, Fixed q r j X → X ∈ ⋃ j ∈ Set.Iio (slotAt t + 2), {X | Fixed q r j X} := fun j hj h => Set.mem_biUnion (Set.mem_Iio.2 hj) h
   rcases live_from hX with ⟨i, hi, Y, hY, h⟩ | ⟨-, E, hE, h⟩ | ⟨m, e, R, hR, h⟩
-  · rcases holds_fixed hY with ⟨j, hj, ⟨u, R, h2, h3⟩ | ⟨u, w, h2, h3⟩⟩ | ⟨u, w, h2, h3⟩
+  · rcases holds_fixed hY with ⟨j, hj, ⟨u, R, h2, h3⟩ | ⟨u, w, h2, h3⟩⟩ | ⟨u, w, h2, h3⟩ | ⟨-, u, w, h2, h3⟩
     · exact put j (by omega) (Or.inl ⟨u, R, h2, h.trans h3⟩)
     · exact put j (by omega) (Or.inr ⟨u, w, h2, h.trans h3⟩)
     · exact put i (by omega) (Or.inr ⟨u, w, h2, h.trans h3⟩)
+    · exact put (i + 1) (by omega) (Or.inr ⟨u, w, h2, h.trans h3⟩)
   · exact put _ (Nat.lt_succ_self _) (Or.inr (quickly_of (Or.inl rfl) hE h))
   · exact put m (by omega) (Or.inl ⟨v, R, hR, h⟩)
 end

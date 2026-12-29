@@ -14,34 +14,6 @@ it (`slotTime s ≥ s`, from `slotTime 0 = 0` and strict monotonicity). -/
 
 namespace Consensus.Goldilocks
 
-/-- **F.2 (c).** -/
-theorem deepest_common_ancestor : DeepestCommonAncestor := by
-  classical
-  rw [deepestCommonAncestor_iff]
-  intro n FGP ACP S R B C hS hRB hRC
-  let P : Nat → Prop := fun k => ∃ D, Anc S D B ∧ Anc S D C ∧ D.slot = k
-  have hR : P R.slot := ⟨R, hRB, hRC, rfl⟩
-  have hRle : R.slot ≤ B.slot := (hRB.slot_le hS).1
-  obtain ⟨D, hDB, hDC, hDs⟩ := Nat.findGreatest_spec (P := P) hRle hR
-  refine ⟨D, hDB, hDC, fun D' hD'B hD'C => ?_⟩
-  rcases hD'B.total hS hDB with h | h
-  · exact h
-  · by_cases hne : D = D'
-    · exact hne ▸ .refl
-    · have hlt := (h.slot_le hS).2 hne
-      have hle : D'.slot ≤ Nat.findGreatest P B.slot :=
-        Nat.le_findGreatest (hD'B.slot_le hS).1 ⟨D', hD'B, hD'C, rfl⟩
-      omega
-
-/-- **F.3.** -/
-theorem digest_determines_block : DigestDeterminesBlock := by
-  rw [digestDeterminesBlock_iff]
-  intro n FGP ACP dg B C hcoll hB hC hr hp
-  obtain ⟨h1, h2, h3, h4, h5⟩ := hcoll (hB.symm.trans (hr.trans hC))
-  cases B
-  cases C
-  simp_all
-
 /-- `slotTime s ≥ s`: start times are strictly increasing integers from `0`. -/
 theorem le_slotTime (P : Params) (s : Nat) : (s : Time) ≤ P.slotTime s := by
   induction s with
@@ -66,14 +38,6 @@ theorem slotOf_spec : SlotOfSpec := by
   have := Nat.le_findGreatest (P := fun s => P.slotTime s ≤ t) hle' hle
   change P.slotOf t + 1 ≤ P.slotOf t at this
   omega
-
-/-- **The Common statements.** -/
-theorem common_statements : CommonStatements where
-  ancAntisymm := ancAntisymm_iff.mpr fun _ _ _ _ _ _ hS h h' => Anc.antisymm hS h h'
-  ancTotal := ancTotal_iff.mpr fun _ _ _ _ _ _ _ hS h h' => Anc.total hS h h'
-  deepestCommonAncestor := deepest_common_ancestor
-  digestDeterminesBlock := digest_determines_block
-  slotOfSpec := slotOf_spec
 
 end Consensus.Goldilocks
 

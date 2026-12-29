@@ -45,9 +45,6 @@ The time numbers (catch-up, heal, latency, arming lag, outage budget, outage loo
 delay) are coefficients of `ΔAC`, the node and the engine delay alike (`Δp = Δe`: L0 delivers
 strictly before the bound).
 
-The older statement that the node meets the obligations of a chain shape is proved, not certified
-(`Milestones/Statements/Obligations`).
-
 Statements only: no proofs here. -/
 
 namespace Consensus.Goldilocks

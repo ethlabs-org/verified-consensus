@@ -63,9 +63,11 @@ def FinalStays (f : Record V B) (P : Parts V B) (r : Run V B) (k : Nat)
       f.final b = some p → OneChain C p.2
 
 /-- **A head is a block where it may stop.** If voters do not look among all blocks (`frozen`), it
-can also be a lock, above which the voter finds no such block in time. -/
+can also be a lock, above which the voter finds no such block in time. A proposer looks among
+all. -/
 def HeadsStop (Φ : V → Nat → Limits B) (P : Parts V B) (r : Run V B) (frozen : Prop) : Prop :=
-  ∀ v s S H, r.Head P v s S H → H ∈ (Φ v S.time).stop ∨ frozen ∧ H ∈ P.binds r v s S
+  ∀ v s S H, r.Head P v s S H → H ∈ (Φ v S.time).stop ∨
+    (frozen ∧ S.time = 4 * s + 5) ∧ H ∈ P.binds r v s S
 
 /-- **The guarantees of a chain in limits**, if the locks survive outages under the condition
 `outages`. All but the heads holds with any number of offenders. That there is a head, and where it

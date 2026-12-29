@@ -21,31 +21,6 @@ theorem exists_honest_of_not_on {n : Nat} {Q : FG.QuorumRule n} {c : List (FG.FG
   push Not at h
   exact hF (Q.mono h hS)
 
-/-- `FaultyFail` through `b` holds through every earlier time. -/
-theorem FaultyFail.mono {tr : RunTrace A} {H : Time → Set (Fin P.n)} {b c : Time}
-    (h : FaultyFail tr H b) (hc : c ≤ b) : FaultyFail tr H c :=
-  fun y k X Y hX hk => h y k X Y hX (hk.trans hc)
-
-/-- `CertsAgree` through `b` holds through every earlier time. -/
-theorem CertsAgree.mono {tr : RunTrace A} {H : Time → Set (Fin P.n)} {b c : Time}
-    (h : CertsAgree tr H b) (hc : c ≤ b) : CertsAgree tr H c :=
-  have hb : ∀ {y i X}, tr.HoldsBy H c y i X → tr.HoldsBy H b y i X :=
-    fun ⟨t, h0, ht, hX⟩ => ⟨t, h0, ht.trans hc, hX⟩
-  ⟨fun hX hW => h.final (hb hX) (hb hW), fun hX hW => h.justified (hb hX) (hb hW)⟩
-
-/-- `SameEntry` through `b` holds through every earlier time. -/
-theorem SameEntry.mono {tr : RunTrace A} {H : Time → Set (Fin P.n)} {b c : Time}
-    (h : SameEntry tr H b) (hc : c ≤ b) : SameEntry tr H c :=
-  have hb : ∀ {y i X}, tr.HoldsBy H c y i X → tr.HoldsBy H b y i X :=
-    fun ⟨t, h0, ht, hX⟩ => ⟨t, h0, ht.trans hc, hX⟩
-  fun hX hW => h (hb hX) (hb hW)
-
-/-- `QuorumFacts` through `b` hold through every earlier time. -/
-theorem QuorumFacts.mono {tr : RunTrace A} {H : Time → Set (Fin P.n)} {b c : Time}
-    (h : QuorumFacts tr H b) (hc : c ≤ b) : QuorumFacts tr H c :=
-  ⟨h.faulty.mono hc, fun y k X Y hy hk => h.pass y k X Y hy (hk.trans hc), h.agree.mono hc,
-    SameEntry.mono h.entry hc⟩
-
 open Classical in
 /-- Stock: `FaultyFail` is today's premise `Fᶜ.ncard < q`, at each cut. -/
 theorem faultyFail_of_card [P.fg.StockRule] {tr : RunTrace A} {H : Time → Set (Fin P.n)} {b : Time}
@@ -93,46 +68,6 @@ theorem honestPass_stock [P.fg.StockRule] {tr : RunTrace A} {H : Time → Set (F
   fun _ k _ _ _ hk _ _ _ => honest_on_of_faults (hf _ (h0 k) hk) _
 
 /-! ### What `CertsAgree` gives about held blocks -/
-
-/-- The certificates of two stores that hold blocks by `b` agree. So the store proofs over
-`Store.CertsAgreeWith` apply. -/
-theorem CertsAgree.agreeWith {tr : RunTrace A} {H : Time → Set (Fin P.n)} {b : Time}
-    (h : CertsAgree tr H b) {y z : Fin P.n} {i k : Nat} {B B' : A.Blk}
-    (hB : tr.HoldsBy H b y i B) (hB' : tr.HoldsBy H b z k B') :
-    (tr.state y i).fg.CertsAgreeWith (tr.state z k).fg := by
-  obtain ⟨t, h0, h1, h2, h3, -⟩ := hB
-  obtain ⟨u, h0', h1', h2', h3', -⟩ := hB'
-  exact ⟨fun hX hW => h.final ⟨t, h0, h1, h2, h3, hX⟩ ⟨u, h0', h1', h2', h3', hW⟩,
-    fun hX hW => h.justified ⟨t, h0, h1, h2, h3, hX⟩ ⟨u, h0', h1', h2', h3', hW⟩⟩
-
-/-- **A finalized block is below every held block of a greater height**, for any rule whose
-certificates agree. -/
-theorem CertsAgree.finalized_anc {tr : RunTrace A} {H : Time → Set (Fin P.n)} {b : Time}
-    (h : CertsAgree tr H b) {y z : Fin P.n} {i k : Nat} {X F W : A.Blk}
-    (hX : tr.HoldsBy H b y i X) (hW : tr.HoldsBy H b z k W)
-    (hR : (tr.state y i).fg.Reachable A.genesisPayload)
-    (hR' : (tr.state z k).fg.Reachable A.genesisPayload)
-    {U : Set A.Blk} (hU : Coherent U) (hsub : (tr.state y i).fg.tree ⊆ U)
-    (hsub' : (tr.state z k).fg.tree ⊆ U) (hF : F ∈ (tr.state y i).fg.tree)
-    (hFr : F.root = ((tr.state y i).fg.σ X.root).F)
-    (hlt : ((tr.state y i).fg.σ X.root).hF < ((tr.state z k).fg.σ W.root).h) :
-    (tr.state z k).fg.Anc F W :=
-  ProtocolBlocks.finalized_anc_of_safe hR hR' hU hsub hsub' (h.agreeWith hX hW)
-    hX.choose_spec.2.2.2.2 hF hFr hW.choose_spec.2.2.2.2 hlt
-
-/-- **The cached finalized block is below every held block of height at least `h_max`**, for any
-rule whose certificates agree. -/
-theorem CertsAgree.F_anc_of_hmax_le {tr : RunTrace A} {H : Time → Set (Fin P.n)} {b : Time}
-    (h : CertsAgree tr H b) {y z : Fin P.n} {i k : Nat} {X W : A.Blk}
-    (hX : tr.HoldsBy H b y i X) (hW : tr.HoldsBy H b z k W)
-    (hR : (tr.state y i).fg.Reachable A.genesisPayload)
-    (hR' : (tr.state z k).fg.Reachable A.genesisPayload)
-    {U : Set A.Blk} (hU : Coherent U) (hsub : (tr.state y i).fg.tree ⊆ U)
-    (hsub' : (tr.state z k).fg.tree ⊆ U)
-    (hle : (tr.state y i).fg.hmax ≤ ((tr.state z k).fg.σ W.root).h) :
-    (tr.state z k).fg.Anc (tr.state y i).fg.F W :=
-  ProtocolBlocks.F_anc_of_hmax_le_of_safe hR hR' hU hsub hsub' (h.agreeWith hX hW)
-    hW.choose_spec.2.2.2.2 hle
 
 end Consensus.Goldilocks
 

@@ -15,12 +15,13 @@ later all honest nodes have these votes, and the next leader puts them on the ch
 leaves the height. After three such rounds, which are too short for a timeout, it has finalized a
 block above the first one.
 
-**The number.** Rounds of `m` slots will do if `6 + G + D ≤ 4 m`: 6 delays until all have locked the
-block, `G` for the wait, `D` for the way. So a leader's block is final once a node has the block of
-a leader `3 m` slots later. If such a pattern of four leaders starts in every `X` slots, a
-transaction waits for at most `4 (X + 3 m) + 2` delays. Today's certified number is 1 less: here the
-last slot has to be good, and that is known only when it is counted, 2 delays after the last leader
-has proposed.
+**The number.** Rounds of `m` slots will do if `6 + G + D ≤ 4 m`: 6 delays until all have locked
+the block, `G` for the wait, `D` for the way. With leaders `m` slots apart a leader's block is
+final once a node has the block of the one `3 m` slots later. The leaders can be anywhere, as long
+as they leave every height before its timeout (`Timely`). If such a pattern of four leaders starts
+in every `X` slots, a transaction waits for at most `4 (X + 3 m) + 2` delays. Today's certified
+number is 1 less: here the last slot has to be good, and that is known only when it is counted, 2
+delays after the last leader has proposed.
 
 | Here | In today's certified proof |
 | --- | --- |
@@ -28,7 +29,7 @@ has proposed.
 | `Signing.speaks`, `timeout`, `finality` | the validator client and its record of what it signed |
 | `Signing.highest` | the block for which a validator signs (`ac_to_fg`) |
 | `Signing.turns`, `carried` | `sign_liveness`, `release_liveness`, the slow messages of `Healthy` |
-| `FinalityGrows` | the window of four leaders (`FinalWindowSupply`) after a first one |
+| `FinalityGrows` | the window of leaders in time (`TimelyLeaders`) after a first one |
 
 Left out: weights. With deep sources a validator without a new fast lock can sign for an old block.
 `highest` does not exclude this. Optimistic confirmation is in `Optimistic/Finality`: signing needs
@@ -78,9 +79,11 @@ structure FinalityRun (V B : Type) where
 def _root_.Consensus.Layers.Finality.Record.Enters (f : Record V B) (b T : B) : Prop :=
   T ≤ b ∧ f.height T = f.height b ∧ ∀ a < T, f.height a < f.height b
 
-/-- **What a block does to finality**, given the votes on its chain. -/
-structure Moves (f : Record V B) (justified : B → Option (Nat × B)) (e : FinalityRun V B) :
-    Prop where
+/-- **What a block does to finality**, given the votes on its chain. `tested a` says which votes the
+chain of `a` takes for enough when its next block counts them. If the set of validators is fixed,
+these are two thirds of all, for every chain. -/
+structure Moves (f : Record V B) (justified : B → Option (Nat × B)) (e : FinalityRun V B)
+    (tested : B → Set V → Prop := twoThirds V B) : Prop where
   finite : ∀ b : B, ({a | a ≤ b} : Set B).Finite
   /-- No block has an earlier slot than one below it. Two places of one block have the same slot in
   ePBS, and then nothing moves from one to the other: the height stays. -/
@@ -102,13 +105,22 @@ structure Moves (f : Record V B) (justified : B → Option (Nat × B)) (e : Fina
   /-- **Enough votes move the chain** when the next block counts them, if none of them is a timeout,
   and if they also finalize what the chain justified at the height before. -/
   enough : ∀ a b, a ⋖ b → e.slot a < e.slot b → ∀ T, f.Enters a T →
-    twoThirds V B T {u | ∃ x, (u, x) ∈ e.votes b ∧ x.height = f.height a ∧ x.block = T ∧
+    tested a {u | ∃ x, (u, x) ∈ e.votes b ∧ x.height = f.height a ∧ x.block = T ∧
       x.timeout = false ∧ ∀ h J, justified a = some (h, J) → h + 1 = f.height a →
         x.final = some (h, J)} → f.height a < f.height b
   /-- **After the timeout any votes for the height will do.** -/
   timesOut : ∀ a b, a ⋖ b → e.slot a < e.slot b → ∀ T, f.Enters a T →
     e.slot T + e.timeout ≤ e.slot b →
-    twoThirds V B T {u | (u, f.height a, T) ∈ f.leaving b} → f.height a < f.height b
+    tested a {u | (u, f.height a, T) ∈ f.leaving b} → f.height a < f.height b
+
+omit [OrderBot B] in
+/-- What a rule moves, a rule that takes fewer votes for enough moves too. -/
+theorem Moves.stricter {f : Record V B} {justified : B → Option (Nat × B)} {e : FinalityRun V B}
+    {tested tested' : B → Set V → Prop} (h : Moves f justified e tested)
+    (ht : ∀ a S, tested' a S → tested a S) : Moves f justified e tested' :=
+  { h with
+    enough := fun a b h1 h2 T hT h3 => h.enough a b h1 h2 T hT (ht _ _ h3)
+    timesOut := fun a b h1 h2 T hT h3 h4 => h.timesOut a b h1 h2 T hT h3 (ht _ _ h4) }
 
 /-! ## Who votes, and when -/
 
@@ -142,9 +154,10 @@ noncomputable def signerLocks (k c : Nat) (committee : Nat → Set V) (rank : B 
     writes := fun v j C => ∃ L ∈ newLocks k c committee Φ P r v j, C ≤ L.block
     early := fun _ _ => ∅ }
 
-/-- **How honest validators sign**, on any network. -/
+/-- **How honest validators sign**, on any network. Honest at a time is who was honest until
+then. -/
 structure SignedByRules (locks : SignerLocks V B) (r : Run V B) (f : Record V B)
-    (justified : B → Option (Nat × B)) (K : V → Nat → Known B) (honest : Set V)
+    (justified : B → Option (Nat × B)) (K : V → Nat → Known B) (honest : (time : Nat) → Set V)
     (e : FinalityRun V B) : Prop where
   /-- It signs after it has taken its own block of this time, if any. -/
   knows : ∀ u t, r.has u t ⊆ (e.knows u t).chains ∧ (e.knows u t).chains ⊆ r.has u (t + 1) ∧
@@ -155,28 +168,28 @@ structure SignedByRules (locks : SignerLocks V B) (r : Run V B) (f : Record V B)
     justified b = some p
   /-- **It votes to leave the height of its source**, now or before, with the block that brought the
   chain there. It does not if it has voted to finalize another block of this height. -/
-  speaks : ∀ u ∈ honest, ∀ t X, e.source u t = some X → ∀ T, f.Enters X T →
+  speaks : ∀ t, ∀ u ∈ honest t, ∀ X, e.source u t = some X → ∀ T, f.Enters X T →
     (∃ t' ≤ t, ∃ x ∈ e.sends u t', x.height = f.height X ∧ x.block = T) ∨
       ∃ t' < t, ∃ x ∈ e.sends u t', ∃ F ≠ T, x.final = some (f.height X, F)
   /-- **It votes for its source only**, and then for a block on which it holds or held a lock, or
   for one below its root (`Framed.Tied.signed`). -/
-  only : ∀ u ∈ honest, ∀ t, ∀ x ∈ e.sends u t, ∃ X ∈ (e.knows u t).chains, e.source u t = some X ∧
+  only : ∀ t, ∀ u ∈ honest t, ∀ x ∈ e.sends u t, ∃ X ∈ (e.knows u t).chains, e.source u t = some X ∧
     x.height = f.height X ∧ f.Enters X x.block ∧
       ((∃ t' ≤ t, locks.holds u t' x.block) ∨ x.block ≤ (K u (t + 1)).root)
   /-- **A timeout is a second vote**: it voted for another block of this height before. -/
-  timeout : ∀ u ∈ honest, ∀ t, ∀ x ∈ e.sends u t, x.timeout = true →
+  timeout : ∀ t, ∀ u ∈ honest t, ∀ x ∈ e.sends u t, x.timeout = true →
     ∃ t' < t, ∃ y ∈ e.sends u t', y.height = x.height ∧ y.block ≠ x.block
   /-- **It votes to finalize what its source has justified at the height before**, unless an older
   vote of its own speaks against it. -/
-  finality : ∀ u ∈ honest, ∀ t X, e.source u t = some X → ∀ x ∈ e.sends u t, ∀ h J,
+  finality : ∀ t, ∀ u ∈ honest t, ∀ X, e.source u t = some X → ∀ x ∈ e.sends u t, ∀ h J,
     justified X = some (h, J) → h + 1 = f.height X → x.final = some (h, J) ∨
       ∃ t' < t, ∃ y ∈ e.sends u t', y.height = h ∧ (y.block ≠ J ∨ y.timeout = true) ∨
         ∃ F ≠ J, y.final = some (h, F)
   /-- It votes to finalize only what its source has justified. -/
-  pending : ∀ u ∈ honest, ∀ t, ∀ x ∈ e.sends u t, ∀ p, x.final = some p →
+  pending : ∀ t, ∀ u ∈ honest t, ∀ x ∈ e.sends u t, ∀ p, x.final = some p →
     ∃ X, e.source u t = some X ∧ ∃ b ≤ X, justified b = some p
   /-- **Nobody forges votes**: one on a chain that a node knows was signed before. -/
-  signed : ∀ v t, ∀ b ∈ r.has v t, ∀ u ∈ honest, ∀ x, (u, x) ∈ e.votes b →
+  signed : ∀ v t, ∀ b ∈ r.has v t, ∀ u ∈ honest t, ∀ x, (u, x) ∈ e.votes b →
     ∃ t' < t, x ∈ e.sends u t'
   /-- An honest leader proposes a block of its slot, right above the parent. -/
   proposes : ∀ s p Q, (p, Q) ∈ r.leaders (s + 1) →
@@ -185,18 +198,20 @@ structure SignedByRules (locks : SignerLocks V B) (r : Run V B) (f : Record V B)
 /-- **The votes for finality of the honest validators**, from time `t₀` to time `z`: they sign by
 the rules, everybody has a turn soon, and votes arrive. -/
 structure Signing (committee : Nat → Set V) (locks : SignerLocks V B) (r : Run V B)
-    (f : Record V B) (justified : B → Option (Nat × B)) (K : V → Nat → Known B) (honest : Set V)
-    (e : FinalityRun V B) (t₀ z : Nat) : Prop
+    (f : Record V B) (justified : B → Option (Nat × B)) (K : V → Nat → Known B)
+    (honest : (time : Nat) → Set V) (e : FinalityRun V B) (t₀ z : Nat) : Prop
     extends SignedByRules locks r f justified K honest e where
   /-- Everybody honest is awake. -/
-  awake : ∀ s d, t₀ ≤ 4 * s → d ≤ 6 → 4 * s + d ≤ z → honest ⊆ r.up s d
-  turns : ∀ u ∈ honest, ∀ t, t₀ ≤ t → t + e.wait ≤ z → ∃ t', t ≤ t' ∧ t' ≤ t + e.wait ∧ e.turn u t'
+  awake : ∀ s d, t₀ ≤ 4 * s → d ≤ 6 → 4 * s + d ≤ z →
+    honest (4 * s + d) ⊆ r.up s d
+  turns : ∀ t, t₀ ≤ t → t + e.wait ≤ z → ∀ u ∈ honest (t + e.wait),
+    ∃ t', t ≤ t' ∧ t' ≤ t + e.wait ∧ e.turn u t'
   /-- **At its turn a validator signs for the highest block that a new fast lock holds.** So it
   signs for a block at or above `C`, if its last count wrote a fast lock there, if `C` has fitted
   what it knows since then, also each time when it confirmed a block early, and if few oppose `C` in
   the votes that it used to vote since then. Slot `j` is the last that it has counted. A lock from
   an early confirmation can only bring it higher. -/
-  highest : ∀ u ∈ honest, ∀ t, t₀ ≤ t → t ≤ z → e.turn u t → ∀ j, 4 * j + 6 ≤ t → t ≤ 4 * j + 9 →
+  highest : ∀ t, t₀ ≤ t → t ≤ z → ∀ u ∈ honest t, e.turn u t → ∀ j, 4 * j + 6 ≤ t → t ≤ 4 * j + 9 →
     ∀ C, locks.writes u j C →
       (∀ t', 4 * j + 6 ≤ t' → t' ≤ t → C ∈ ((K u t').limits f).cross) →
         C ∈ ((e.knows u t).limits f).cross →
@@ -205,9 +220,9 @@ structure Signing (committee : Nat → Set V) (locks : SignerLocks V B) (r : Run
         ∃ X, e.source u t = some X ∧ C ≤ X
   /-- **An honest leader puts all votes on the chain** that it has and that speak about the height
   of this chain. It has all that were signed long enough before. -/
-  carried : ∀ s, 4 * (s + 1) ≤ z → ∀ p Q, (p, Q) ∈ r.leaders (s + 1) → ∀ u ∈ honest, ∀ t,
-    max t t₀ + e.way ≤ 4 * (s + 1) → ∀ x ∈ e.sends u t, x.height = f.height Q.parent →
-      f.Enters Q.parent x.block → (u, x) ∈ e.votes Q.block
+  carried : ∀ s, 4 * (s + 1) ≤ z → ∀ p Q, (p, Q) ∈ r.leaders (s + 1) →
+    ∀ u ∈ honest (4 * (s + 1)), ∀ t, max t t₀ + e.way ≤ 4 * (s + 1) → ∀ x ∈ e.sends u t,
+      x.height = f.height Q.parent → f.Enters Q.parent x.block → (u, x) ∈ e.votes Q.block
 
 /-! ## The claim -/
 
@@ -223,32 +238,47 @@ structure Growing (committee : Nat → Set V) (locks : SignerLocks V B) (r : Run
   /-- The slot of a proposal is that of its leader. -/
   slots : ∀ s p Q, (p, Q) ∈ r.leaders (s + 1) → e.slot Q.block = s + 1
   moves : Moves f justified e
-  signing : Signing committee locks r f justified K honest e (4 * g) z
+  signing : Signing committee locks r f justified K (fun _ => honest) e (4 * g) z
   /-- **The root is the newest finalized block** that a node knows of. Today it is so unless
   finality conflicts. -/
   newest : ∀ v t, ∀ b ∈ r.has v t, ∀ p, f.final b = some p → p.2 ≤ (K v t).root
 
+/-- **Leaders in time.** `O` says in which slots there is a leader, counted from the first one.
+Leaders `m` slots apart or more are far enough for a round of votes. Two rounds lead from the first
+leader to one at `m₂`. And no height lasts for a timeout: for each slot `i` until then, there is a
+leader in this slot or later, and one a round after it that comes less than a timeout after `i`.
+
+For example, leaders at `0`, `m`, `2 m` and `3 m` are in time if two rounds fit into a timeout. With
+a leader in every slot it is enough that a timeout is longer than one round. -/
+structure Timely (O : Set Nat) (m timeout : Nat) : Prop where
+  first : 0 ∈ O
+  served : ∃ m₁ ∈ O, ∃ m₂ ∈ O, m ≤ m₁ ∧ m₁ + m ≤ m₂ ∧
+    ∀ i, 1 ≤ i → i ≤ m₂ → ∃ a ∈ O, ∃ b ∈ O, i ≤ a ∧ a + m ≤ b ∧ b < i + timeout
+
 /-- **Leaders' blocks become final**, in a run with outcome `o` that is renewed in slot `a`. Let the
-slots stay good. Let slot `s₁ + 1` have a sole honest leader, after slot `a`. Let four other slots
-have one too, a timeout later or more: `s + 1`, and those `m`, `2 m` and `3 m` slots after it. Then
-every node that has the block of the last of these leaders has finalized the block of the first,
-with all that is below it.
+slots stay good. Let slot `s₁ + 1` have a sole honest leader, after slot `a`. Let other slots have
+one too, a timeout later or more: `s + 1`, and those `j` slots after it, for the `j` in `O`. Let
+them be in time (`Timely`). Then the chain gains a height from each leader to every one that comes a
+round later or more. From some leader `M` of them on, each is three heights above the first. And
+every node that has its block has finalized the first one's block, with all below it.
 
 The first leader and the timeout are the time in which the chain leaves the heights of the
-disturbance, by a timeout if need be. After that the claim holds for every such `s`. The waits are
-those of today's certified proof: `m` slots pay for the count, the turn and the way of a vote, and
-two times `m` slots are at most a timeout. -/
-def Finalizes (o : Outcome V B) (r : Run V B) (K : V → Nat → Known B) (e : FinalityRun V B)
-    (g a z : Nat) : Prop :=
-  ∀ (s₁ s m : Nat) (p₁ : V) (Q₁ : Proposal V B) (p : Fin 4 → V) (Q : Fin 4 → Proposal V B),
-    4 * (s + 3 * m + 1) ≤ z →
-      2 * m ≤ e.timeout → 6 + e.wait + e.way ≤ 4 * m → 7 + e.wait ≤ 4 * m →
-      a ≤ s₁ → s₁ + e.timeout ≤ s → o.GoodFrom g (s + 3 * m) →
-      o.onlyLeader s₁ p₁ Q₁ → (∀ i : Fin 4, o.onlyLeader (s + i * m) (p i) (Q i)) →
-        ∀ v t, (Q 3).block ∈ r.has v t → (Q 0).block ≤ (K v t).root
+disturbance, by a timeout if need be. After that the claim holds for every such `s`. A round of `m`
+slots pays for the count, the turn and the way of a vote. -/
+def Finalizes (o : Outcome V B) (r : Run V B) (f : Record V B) (K : V → Nat → Known B)
+    (e : FinalityRun V B) (g a z : Nat) : Prop :=
+  ∀ (s₁ s m l : Nat) (O : Set Nat) (p₁ : V) (Q₁ : Proposal V B) (p : Nat → V)
+    (Q : Nat → Proposal V B),
+    4 * (s + l + 1) ≤ z → Timely O m e.timeout → (∀ j ∈ O, j ≤ l) →
+      6 + e.wait + e.way ≤ 4 * m → 7 + e.wait ≤ 4 * m →
+      a ≤ s₁ → s₁ + e.timeout ≤ s → o.GoodFrom g (s + l) →
+      o.onlyLeader s₁ p₁ Q₁ → (∀ j ∈ O, o.onlyLeader (s + j) (p j) (Q j)) →
+        (∀ i ∈ O, ∀ j ∈ O, i + m ≤ j → f.height (Q i).block < f.height (Q j).block) ∧
+          ∃ M ∈ O, ∀ j ∈ O, M ≤ j → f.height (Q 0).block + 3 ≤ f.height (Q j).block ∧
+            ∀ v t, (Q j).block ∈ r.has v t → (Q 0).block ≤ (K v t).root
 
 /-- **Finality keeps growing** once the chain is renewed, as a healthy run is
-(`Slots.TodayRenews`). -/
+(`Combined/TodayReset`). -/
 def FinalityGrows (V B : Type) [PartialOrder B] [OrderBot B] (k c : Nat) : Prop :=
   ∀ (committee : Nat → Set V) (rank : B → Nat) (r : Run V B) (f : Record V B)
     (justified : B → Option (Nat × B)) (K : V → Nat → Known B) (honest : Set V)
@@ -256,7 +286,7 @@ def FinalityGrows (V B : Type) [PartialOrder B] [OrderBot B] (k c : Nat) : Prop 
       let P := goldilocks k c committee rank (fun v t => (K v t).limits f) r.domain
       Runs k c committee rank r f justified K honest →
         Growing committee (signerLocks k c committee rank f K r) r f justified K honest e g z →
-          Renewed f P r g H a → Finalizes (r.outcome P) r K e g a z
+          Renewed f P r g H a → Finalizes (r.outcome P) r f K e g a z
 
 /-- **This happens**: a run meets all these conditions, with one leader after the other. -/
 def GrowthHappens : Prop := ∃ (V B : Type) (_ : Finite V) (_ : PartialOrder B) (_ : OrderBot B)

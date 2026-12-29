@@ -188,14 +188,14 @@ private theorem fg_root_le [Ordered r] {A A' : State (Fintype.card V)} {st st' :
   open_le.2 (.inr (.inr ⟨st.F, st'.F, ⟨h.sub (Goldilocks.Store.cache_invariants _ _ _ _ h.reachable).1, rfl⟩, ⟨h'.sub (Goldilocks.Store.cache_invariants _ _ _ _ h'.reachable).1, rfl⟩, Goldilocks.Anc.mono h'.sub ha⟩))
 
 /-- **Inside an event** too the blocks grow and the root climbs. -/
-theorem before_later [Ordered r] (hc : Clean r) {v : V} {k : Nat} (hk : k < r.2.events.length) (hy : r.2.point.HonestAt v (evtTime r k)) {j j' : Nat} (h : j ≤ j') :
+theorem before_later [Ordered r] (hc : Faithful r) {v : V} {k : Nat} (hk : k < r.2.events.length) (hy : r.2.point.HonestAt v (evtTime r k)) {j j' : Nat} (h : j ≤ j') :
     (before r v k j).fg.tree ⊆ (before r v k j').fg.tree ∧ (before r v k j).root ≤ (before r v k j').root := by
   have h1 := fgBeforeCall_mono (r := r) v k h
   rw [← before_fg v k j, ← before_fg v k j'] at h1
   exact ⟨h1.1, fg_root_le (isStore_before hc hk hy j) (isStore_before hc hk hy j') h1.2⟩
 
 /-- And so they do from any call to the end of its event. -/
-theorem before_end [Ordered r] (hc : Clean r) {v : V} {k : Nat} (hk : k < r.2.events.length) (hy : r.2.point.HonestAt v (evtTime r k)) (j : Nat) :
+theorem before_end [Ordered r] (hc : Faithful r) {v : V} {k : Nat} (hk : k < r.2.events.length) (hy : r.2.point.HonestAt v (evtTime r k)) (j : Nat) :
     let m : Moment r := ⟨(Reads.atCut r v (k + 1)).node.ac, (Reads.atCut r v (k + 1)).node.fg⟩
     (before r v k j).fg.tree ⊆ m.fg.tree ∧ (before r v k j).root ≤ m.root := by
   have h1 := fgBeforeCall_F_anc (r := r) v j (Nat.lt_succ_self k)

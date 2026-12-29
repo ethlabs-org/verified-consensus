@@ -4,13 +4,64 @@ public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.RunMa
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Growing.QuorumFacts
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.SleepyNumbers
 import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.Family
-import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.SleepyRows
-import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.OnRuns
-import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Concrete.Endpoint
+import ConsensusLean.Instances.Goldilocks.Lemmas.Generic.OutageSupply
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
+import ConsensusLean.Lemmas.Tactic.Linarith
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.WalkFacts
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Tick
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.ViewFacts
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Confirmation
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.PoolAt
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.DeclaredVoteTransfer
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Agree.Opponents
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.ConfirmationLocks
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Agree.MergedOpponents
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.DeclaredVotes
+import ConsensusLean.ProtocolBlocks.Lemmas.Compose.HandlerCuts
+import ConsensusLean.Instances.Goldilocks.Lemmas.Common.StatementsBundle
+import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.ReadTransport
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.Lift
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.Base
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Report.FollowProposal
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Read
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.FGProjection
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Compose.Attest
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.Local
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Kernel.StockFacts
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.AC.CatchProjection
 import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.ContractDefs
-import ConsensusLean.Lemmas.Model.OneRun
+import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.SignCalendar
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.SignGap
+import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.SignGap
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.Frontier.Accountable
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Service.Confirmation
+import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.QuerySlot
+import ConsensusLean.Lemmas.Model.Constant
+import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.SentForward
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Healthy.PreparationReset
+import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.HealthyPreparationTiming
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Healing.SignedTick
+import ConsensusLean.Instances.Goldilocks.Lemmas.Healing.Projection.SignTick
+import ConsensusLean.ProtocolBlocks.Lemmas.Arithmetic.CoefficientAdapters
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Queries.Confirmed
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.Safety
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.Engine.Members
+import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.OutageArmingSteps
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.Population
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Outage.SelectedProtection
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Regimes.OutagePostStop
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Chain.Accountable
+import Mathlib.Algebra.Order.BigOperators.Group.Finset
+import ConsensusLean.ProtocolBlocks.Lemmas.FG.Run.ProposalHeight
+import Mathlib.Tactic.FinCases
+import Mathlib.Data.Fin.VecNotation
+import ConsensusLean.ProtocolBlocks.Lemmas.Arithmetic.ProposerGap
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Queries.HealthyRunStock
+import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Simulation.GuardIdle
 import ConsensusLean.Lemmas.Problem.Facts.Transfer
 import ConsensusLean.Lemmas.Shape.Trace
+import ConsensusLean.Instances.Goldilocks.Lemmas.TableRule.OnRuns
+import ConsensusLean.Lemmas.Model.OneRun
 
 public section
 
@@ -42,86 +93,6 @@ theorem compiled_faultyFail (S : Setup) (hS : S.quorum = M.quorum)
   rw [goldilocksRunMap_trace, goldilocksRunMap_honest]
   exact faultyFail_of_tablesShort (host_counts hS)
     ((compiled_link rho hn hv hc).tablesShort hv hq b)
-
-/-- What holds of the compiled shape, its node and its leaders holds of `goldilocksFamily`, its node
-and its leaders. -/
-private theorem of_compiled_leaders (S : Setup)
-    {p : ∀ F : ProtocolFamily schema, (∀ pub : Public, 1 ≤ pub.n → Host F pub) → Leaders F → Prop}
-    (h : p (compiled (goldilocks S)) (compiledHost S) (shapeLeaders S)) :
-    p (goldilocksFamily S) (goldilocksHost S) (goldilocksLeaders S) :=
-  of_compiled S (p := fun F N => ∀ L : Leaders F, HEq L (goldilocksLeaders S) → p F N L)
-    (fun _ hL => eq_of_heq (hL.trans (leaders_heq S)) ▸ h) _ HEq.rfl
-
-/-- Both sleepy rows, at the weighted regime. -/
-private theorem goldilocks_rows (S : Setup) (hS : S.quorum = M.quorum)
-    {K : Advert} (hK : SleepyNumbers S K.contract)
-    (rho : Model.Run (goldilocksFamily S) E) (hn : 1 ≤ Fintype.card V)
-    (hv : rho.ExecutionValid) {cap : Capability} {g : schema.Id} (hc : cap ≠ .final)
-    (hg : schema.output cap = some g)
-    (hs : (weighted K M
-      (goldilocksHost S)).sleepy rho) :
-    ((reads rho).ReadySafe (delays rho K.params.catchUp) g 0 ∨
-      rho.HashCollision) ∧
-    ∀ i, LedOn (goldilocksLeaders S) K rho cap i 0
-        rho.horizon →
-      (reads rho).TxLive (delays rho K.params.catchUp) g 0
-        (delays rho (K.params.latency cap i)) ∨ rho.HashCollision :=
-  of_compiled_leaders S (p := fun F N L => ∀ rho : Model.Run F E,
-      rho.ExecutionValid → (weighted K M N).sleepy rho →
-      ((reads rho).ReadySafe (delays rho K.params.catchUp) g 0 ∨
-        rho.HashCollision) ∧
-      ∀ i, LedOn L K rho cap i 0 rho.horizon →
-        (reads rho).TxLive (delays rho K.params.catchUp) g 0
-          (delays rho (K.params.latency cap i)) ∨ rho.HashCollision)
-    (fun rho hv hs => compiled_rows S hK rho hn hv hc hg hs.1
-      fun hcol => compiled_faultyFail S hS rho hn hv hcol (hs.2 hn) _) rho hv hs
-
-/-- **Ready readers agree and never roll back** (`SleepyRun.sleepySafe`). -/
-theorem goldilocks_sleepySafe (S : Setup) (hS : S.quorum = M.quorum)
-    {K : Advert} (hK : SleepyNumbers S K.contract)
-    (rho : Model.Run (goldilocksFamily S) E) (hn : 1 ≤ Fintype.card V)
-    (hv : rho.ExecutionValid) (cap : Capability) (g : schema.Id) (hc : cap ≠ .final)
-    (hg : schema.output cap = some g)
-    (hs : (weighted K M
-      (goldilocksHost S)).sleepy rho) :
-    (reads rho).ReadySafe (delays rho K.params.catchUp) g 0 ∨
-      rho.HashCollision :=
-  (goldilocks_rows S hS hK rho hn hv hc hg hs).1
-
-/-- **Transactions reach the available and stable outputs** (`SleepyRun.sleepyLive`). -/
-theorem goldilocks_sleepyLive (S : Setup) (hS : S.quorum = M.quorum)
-    {K : Advert} (hK : SleepyNumbers S K.contract)
-    (rho : Model.Run (goldilocksFamily S) E) (hn : 1 ≤ Fintype.card V)
-    (hv : rho.ExecutionValid) (cap : Capability) (g : schema.Id) (hc : cap ≠ .final)
-    (hg : schema.output cap = some g) (i : K.Idx)
-    (hs : (weighted K M
-      (goldilocksHost S)).sleepy rho)
-    (hl : LedOn (goldilocksLeaders S) K rho cap i 0
-      rho.horizon) :
-    (reads rho).TxLive (delays rho K.params.catchUp) g 0
-      (delays rho (K.params.latency cap i)) ∨ rho.HashCollision :=
-  (goldilocks_rows S hS hK rho hn hv hc hg hs).2 i hl
-
-/-- **The stable output survives an outage** (`SleepyRun.persists`): what a ready
-node read as stable at `T` is a prefix of every ready read of the available output from the recovery
-point on. -/
-theorem goldilocks_persists (S : Setup) (hS : S.quorum = M.quorum)
-    {K : Advert} (hK : SleepyNumbers S K.contract)
-    (rho : Model.Run (goldilocksFamily S) E) (hn : 1 ≤ Fintype.card V)
-    (hv : rho.ExecutionValid) (g : schema.Id) (hg : schema.output .stable = some g)
-    (T b₀ b₁ : Time)
-    (ho : (weighted K M
-      (goldilocksHost S)).outage rho T b₀ b₁) :
-    (reads rho).ProtectedReadyFrom (delays rho K.params.catchUp) g
-      ((schema.output .available).getD g) T
-      (b₁ + delays rho K.params.recovery) ∨ rho.HashCollision :=
-  of_compiled_leaders S (p := fun F N _ => ∀ rho : Model.Run F E,
-      rho.ExecutionValid → (weighted K M N).outage rho T b₀ b₁ →
-      (reads rho).ProtectedReadyFrom (delays rho K.params.catchUp) g
-        ((schema.output .available).getD g) T
-        (b₁ + delays rho K.params.recovery) ∨ rho.HashCollision)
-    (fun rho hv ho => compiled_persists S hK rho hn hv hg ho.1
-      fun hcol => compiled_faultyFail S hS rho hn hv hcol (ho.2 hn) _) rho hv ho
 
 end Consensus.Goldilocks.TableRule
 end

@@ -60,7 +60,7 @@ section
 variable (c W η : Time)
 
 /-- **Only members vote, and a voter's vote is the one that it cast** (`Chain.Run.Follows.genuine`). -/
-theorem seen_genuine [Ordered r] (hc : Clean r) (hW : 4 * r.1.ΔAC ≤ W) (hη : η ≤ 0 ∨ 2 * r.1.ΔAC ≤ η) (v : V) (s d : Nat) (x : V) (X : Spot r) (h : (x, X) ∈ (run r c W η).seen v s d) :
+theorem seen_genuine [Ordered r] (hc : Faithful r) (hW : 4 * r.1.ΔAC ≤ W) (hη : η ≤ 0 ∨ 2 * r.1.ΔAC ≤ η) (v : V) (s d : Nat) (x : V) (X : Spot r) (h : (x, X) ∈ (run r c W η).seen v s d) :
     (x ∈ (run r c W η).voters s ∨ x ∈ (run r c W η).others s) ∧ (x ∈ (run r c W η).voters s → X = (run r c W η).vote s x) := by
   obtain ⟨y, t, hy, ht, hs, e⟩ := h
   obtain ⟨rfl, rfl⟩ := Prod.mk.inj e
@@ -79,7 +79,7 @@ theorem in_committee [Ordered r] (s : Nat) : (run r c W η).voters s ∪ (run r 
     · exact (Finset.mem_inter.1 (Finset.mem_sdiff.1 hx).1).2
 
 /-- **Who votes in a slot was awake from the start of the one before until it voted** (`Chain.Run.Follows.joined`). -/
-theorem voter_up [Ordered r] (hc : Clean r) (hW : 4 * r.1.ΔAC ≤ W) (s : Nat) : (run r c W η).voters (s + 1) ⊆ (run r c W η).up s 5 := by
+theorem voter_up [Ordered r] (hc : Faithful r) (hW : 4 * r.1.ΔAC ≤ W) (s : Nat) : (run r c W η).voters (s + 1) ⊆ (run r c W η).up s 5 := by
   intro x hx
   have hv := hc.exec
   obtain ⟨k, y, hcast, hs⟩ := voter_cast hc c W η hW hx
@@ -117,13 +117,13 @@ section
 variable (c W η : Time)
 
 /-- An honest member has cast its vote, 2 delays into the slot. -/
-theorem member_cast (hc : Clean r) {s : Nat} {x : V} (hx : x ∈ (members r c W η).honest s) : ∃ k y, CastIn (sp := paramsOf r x) (eventLog r x k) (.ptc y) ∧ y.slot = s := by
+theorem member_cast (hc : Faithful r) {s : Nat} {x : V} (hx : x ∈ (members r c W η).honest s) : ∃ k y, CastIn (sp := paramsOf r x) (eventLog r x k) (.ptc y) ∧ y.slot = s := by
   obtain ⟨-, y, t, h⟩ := hx
   obtain ⟨k, -, hk⟩ := (released_iff hc.exec (.inr ⟨_, rfl⟩)).1 h
   exact ⟨k, _, hk, rfl⟩
 
 /-- **Only members of the payload committee vote on payloads, and an honest one votes once** (`Reports.genuine`). -/
-theorem payloads_genuine (hc : Clean r) (hW : 4 * r.1.ΔAC ≤ W) (v : V) (s d : Nat) (x : V) (z : Name r × Bool) (h : (x, z) ∈ (mail r).votes v s d) :
+theorem payloads_genuine (hc : Faithful r) (hW : 4 * r.1.ΔAC ≤ W) (v : V) (s d : Nat) (x : V) (z : Name r × Bool) (h : (x, z) ∈ (mail r).votes v s d) :
     (x ∈ (members r c W η).honest s ∨ x ∈ (members r c W η).others s) ∧ (x ∈ (members r c W η).honest s → z = (members r c W η).tells s x) := by
   have hv := hc.exec
   obtain ⟨y, t, hy, ht, hs, e⟩ := h
@@ -150,11 +150,11 @@ theorem payloads_genuine (hc : Clean r) (hW : 4 * r.1.ΔAC ≤ W) (v : V) (s d :
     rw [hs] at h
     exact congrArg (reports r) h.symm
 
-/-- **An honest member was awake from the start of the slot before until it voted.** It has counted the slot before (`Reports.awake`). -/
-theorem member_up (hc : Clean r) [Ordered r] (s : Nat) : (members r c W η).honest (s + 1) ⊆ (run r c W η).awake s ∩ (run r c W η).up (s + 1) 2 := by
-  intro x hx
+omit [Nonempty V] in
+/-- **Who votes on a payload was awake from the start of the slot before until it voted**, 2 delays into the slot. -/
+theorem cast_when (hc : Faithful r) {s k : Nat} {x : V} {y : PtcVote (Fintype.card V)} (hcast : CastIn (sp := paramsOf r x) (eventLog r x k) (.ptc y)) (hs : y.slot = s + 1) :
+    evtTime r k = time r (4 * s + 6) ∧ r.2.point.HonestAt x (time r (4 * s + 6)) ∧ r.2.point.AwakeOnClosed x (time r (4 * s)) (time r (4 * s + 6)) := by
   have hv := hc.exec
-  obtain ⟨k, y, hcast, hs⟩ := member_cast c W η hc hx
   obtain ⟨-, m2, -, m4, m5⟩ := (event_casts hv x k).own _ hcast
   obtain ⟨hk, hsend, hh⟩ := cast_event hv hcast
   have hslot : (paramsOf r x).slot (evtTime r k) = s + 1 := m2.symm.trans hs
@@ -165,12 +165,22 @@ theorem member_up (hc : Clean r) [Ordered r] (s : Nat) : (members r c W η).hone
     push_cast; ring
   have haw := joined_awake hv hsend m5
   rw [hslot, he] at haw
-  have hhor : time r (4 * s + 6) ≤ r.2.horizon := he ▸ (Family.cutTime_succ_mem hv hk).2
+  exact ⟨he, he ▸ hh, haw⟩
+
+/-- So it has counted the slot before. -/
+theorem caster_up (hc : Faithful r) [Ordered r] {s k : Nat} {x : V} {y : PtcVote (Fintype.card V)} (hcast : CastIn (sp := paramsOf r x) (eventLog r x k) (.ptc y)) (hs : y.slot = s + 1) :
+    x ∈ (run r c W η).awake s ∩ (run r c W η).up (s + 1) 2 := by
+  obtain ⟨he, hh, haw⟩ := cast_when hc hcast hs
+  have hhor : time r (4 * s + 6) ≤ r.2.horizon := he ▸ (Family.cutTime_succ_mem hc.exec (cast_event hc.exec hcast).1).2
   have e6 : 4 * (s + 1) + 2 = 4 * s + 6 := by ring
-  rw [he] at hh
-  refine ⟨.inl ⟨⟨hh, fun u a b => haw u a b⟩, hhor⟩, .inl ⟨⟨?_, fun u a b => haw u ((time_mono (by omega)).trans a) (e6 ▸ b)⟩, e6 ▸ hhor⟩⟩
+  refine ⟨.inl ⟨⟨hh, haw⟩, hhor⟩, .inl ⟨⟨?_, fun u a b => haw u ((time_mono (by omega)).trans a) (e6 ▸ b)⟩, e6 ▸ hhor⟩⟩
   change r.2.point.HonestAt x (time r (4 * (s + 1) + 2))
   rw [e6]; exact hh
+
+/-- So was an honest member (`Reports.awake`). -/
+theorem member_up (hc : Faithful r) [Ordered r] (s : Nat) : (members r c W η).honest (s + 1) ⊆ (run r c W η).awake s ∩ (run r c W η).up (s + 1) 2 := fun _ hx =>
+  let ⟨_, _, hcast, hs⟩ := member_cast c W η hc hx
+  caster_up c W η hc hcast hs
 end
 
 end Consensus.Layers.Slots.EpbsRun

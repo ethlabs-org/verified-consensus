@@ -186,70 +186,12 @@ theorem EtaSleepyOn.committee_univ {θ : ℚ} {η c W W' a b : Time}
     (min_le_min_right _ (show t + W' ≤ t + W by linarith)) hθ h0
   simpa [lookAhead, EtaReadyAbove, ReadyAbove, faultCount] using ht
 
-/-- **The opponents of the ready validators** inside a set `K`, from a half-threshold look-back
-count on the view retained through `e`: on the view retained through any `d ≤ e`, the validators
-seen awake in `[max 0 (t − η), t]` but not ready, together with those compromised by `d`, are fewer
-than the ready ones. Ready validators are honest, so they are disjoint from the compromised ones;
-retaining through an earlier time keeps every ready validator and charges fewer faults. -/
-theorem opponents_inter_lt_of_retain {η c t d e : Time} (K : Finset V) (hde : d ≤ e)
-    (h : (1 / 2 : ℚ) * ((((p.retain e).readyAt c t ∪ (p.retain e).awakeIn (max 0 (t - η)) t ∪
-      (p.retain e).faultyAt t) ∩ K).card : ℚ) < (((p.retain e).readyAt c t ∩ K).card : ℚ)) :
-    ((((p.retain d).awakeIn (max 0 (t - η)) t \ (p.retain d).readyAt c t) ∪
-      (p.retain d).faultyAt t) ∩ K).card < ((p.retain d).readyAt c t ∩ K).card := by
-  classical
-  have hRF : ∀ v ∈ (p.retain e).readyAt c t, v ∉ (p.retain e).faultyAt t :=
-    fun v hv => (Finset.mem_filter.mp hv).2.1
-  have hR : (p.retain e).readyAt c t ⊆ (p.retain d).readyAt c t :=
-    readyAt_retain_subset hde le_rfl
-  have hopp : ((p.retain d).awakeIn (max 0 (t - η)) t \ (p.retain d).readyAt c t) ∪
-      (p.retain d).faultyAt t ⊆ ((p.retain e).awakeIn (max 0 (t - η)) t \
-        (p.retain e).readyAt c t) ∪ (p.retain e).faultyAt t := by
-    intro v hv
-    by_cases hf : v ∈ (p.retain e).faultyAt t
-    · exact Finset.mem_union_right _ hf
-    rcases Finset.mem_union.mp hv with hv | hv
-    · obtain ⟨hi, hr⟩ := Finset.mem_sdiff.mp hv
-      refine Finset.mem_union_left _ (Finset.mem_sdiff.mpr ⟨?_, fun h => hr (hR h)⟩)
-      simp only [awakeIn, Finset.mem_filter, Finset.mem_univ, true_and] at hi ⊢
-      obtain ⟨u, hau, hut, -, haw⟩ := hi
-      exact ⟨u, hau, hut, hf, haw⟩
-    · exact Finset.mem_union_right _ (p.faultyAt_mono hde hv)
-  set R := (p.retain e).readyAt c t
-  set I := (p.retain e).awakeIn (max 0 (t - η)) t
-  set F := (p.retain e).faultyAt t
-  have heq : (R ∪ I ∪ F) ∩ K = (R ∩ K) ∪ (((I \ R) ∪ F) ∩ K) := by
-    ext v
-    simp only [Finset.mem_inter, Finset.mem_union, Finset.mem_sdiff]
-    tauto
-  have hdisj : Disjoint (R ∩ K) (((I \ R) ∪ F) ∩ K) := by
-    refine Finset.disjoint_left.mpr fun v hv hw => ?_
-    rcases Finset.mem_union.mp (Finset.mem_inter.mp hw).1 with hi | hf
-    · exact (Finset.mem_sdiff.mp hi).2 (Finset.mem_inter.mp hv).1
-    · exact hRF v (Finset.mem_inter.mp hv).1 hf
-  rw [heq, Finset.card_union_of_disjoint hdisj] at h
-  have he : (((I \ R) ∪ F) ∩ K).card < (R ∩ K).card := by
-    have hq : ((((I \ R) ∪ F) ∩ K).card : ℚ) < (R ∩ K).card := by
-      push_cast at h
-      linarith
-    exact_mod_cast hq
-  calc ((((p.retain d).awakeIn (max 0 (t - η)) t \ (p.retain d).readyAt c t) ∪
-        (p.retain d).faultyAt t) ∩ K).card
-      ≤ (((I \ R) ∪ F) ∩ K).card :=
-        Finset.card_le_card (Finset.inter_subset_inter hopp (Finset.Subset.refl _))
-    _ < (R ∩ K).card := he
-    _ ≤ ((p.retain d).readyAt c t ∩ K).card :=
-        Finset.card_le_card (Finset.inter_subset_inter hR (Finset.Subset.refl _))
-
 end EnvPoint
 
 namespace System.Outage
 
 variable {V : Type} [Fintype V] [DecidableEq V] {S : System V} {Prog : Type}
   {X : External S} {K : Contract Prog} {T b₀ b₁ : Time} {r : S.Run}
-
-/-- An outage run satisfies the network conjunct `OutageNet`. -/
-theorem net (h : S.Outage X K T b₀ b₁ r) :
-    (S.log r).OutageNet (S.pt r) b₀ b₁ := h.2.1
 
 end System.Outage
 

@@ -3,7 +3,8 @@ public import ConsensusLeanTest.Outage.Rival.Run
 public import ConsensusLean.Instances.EpbsGoldilocks.Statements.Correct
 public import ConsensusLean.Instances.EpbsGoldilocks.TableHost
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Unrestricted.LeaderFacts
-import ConsensusLean.Instances.EpbsGoldilocks.Proofs.Correct.Main
+import ConsensusLeanLayers.Slots.Certified
+import ConsensusLeanLayers.Slots.CertifiedOccurs
 import all ConsensusLean.Instances.EpbsGoldilocks.Lemmas.ReadSource
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.Service.BlockService
 import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.TableRule.Link
@@ -297,9 +298,9 @@ theorem epbs_rivalOutage (hq : ∀ gp, ep.quorum gp = .stock gp.n gp.hn)
   have a := Correct.admissible (ep := ep)
   obtain ⟨E, rho, T, b₀, b₁, w, f, x, hT, h⟩ := exists_rivalOutage (K := epbsTxAdvert ep 1)
     (epbs_rivalFacts h5 hn) ⟨a.catchUp_pos, a.θ_range, a.β_range, a.α_range, a.budget_pos⟩ hroom
-    (by omega) (Correct.liveOn (by omega) fun hv hc _ h =>
-      Correct.runSleepy_of_stock (by omega) hv hc h)
-    (fun rho hv => (Correct.sleepyCorrect V _ rho hv).imp_left fun h => ⟨_, h.2 1⟩)
+    (by omega) (Layers.Slots.epbs_liveOn hq (by omega) [1])
+    (fun rho hv => ((Layers.Slots.epbsCorrect.2 ep hq).2.2.1 V _ rho hv).imp_left
+      fun h => ⟨_, h.2 1⟩)
     Correct.leadersSend (Correct.canLead (by omega)) rfl rfl rfl hΔ k
   exact ⟨E, rho, T, b₀, b₁, w, f, x, hT, h.clean, h.outage, h.active, h.faulty, h.awake,
     h.submitted, h.stable, h.carried, h.rival, h.late, h.notFinal, h.survives⟩

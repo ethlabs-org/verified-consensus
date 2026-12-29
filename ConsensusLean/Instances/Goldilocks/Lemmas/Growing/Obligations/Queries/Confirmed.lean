@@ -1,30 +1,33 @@
 module
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Queries.Proposal
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Queries.Defs
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Obligations.Network.Transport
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Node.Defs
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Simulation.Transport
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Service.Inclusion
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Engine.Transport
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Sleepy.Engine.Reads
-public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.NonfinalSuppliers
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Chain
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.GoldilocksAC
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Actions
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.Confirmation
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Contract.ConfirmationLocks
+public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Provenance
+import ConsensusLean.Lemmas.Tactic.Linarith
+public import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Compare
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.PoolAt
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.DeclaredVoteTransfer
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.ViewFacts
+public import ConsensusLean.Instances.Goldilocks.Lemmas.AC.BestChild
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Agree.Opponents
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Agree.MergedOpponents
+import ConsensusLean.Instances.Goldilocks.Lemmas.AC.DeclaredVotes
+import ConsensusLean.ProtocolBlocks.Lemmas.Compose.HandlerCuts
+import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Tick
+import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.QuerySlot
+import ConsensusLean.Lemmas.Model.Constant
 public import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.SleepyNumbers
 import ConsensusLean.Instances.Goldilocks.Lemmas.Growing.Run.UpTo
-import ConsensusLean.Instances.Goldilocks.Lemmas.Obligations.QuerySlot
-import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Chain
-import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Provenance
-import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Compare
-import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Transfer
-import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.Defs
-import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Service.PivotBase
-import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Sleepy.FrameFrozen
-import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Service.SuffixBase
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.ViewAgree
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.WalkEnd
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.BestChild
-import ConsensusLean.Instances.Goldilocks.Lemmas.Compose.Run.GoldilocksAC
-import ConsensusLean.Instances.Goldilocks.Lemmas.AC.Steps.Provenance
 import ConsensusLean.ProtocolBlocks.Lemmas.Compose.Run.Handlers
-import ConsensusLean.Lemmas.Tactic.Linarith
 
 public section
 
@@ -45,54 +48,7 @@ namespace Consensus.Goldilocks.Obligations.Growing
 open AsChainShape Simulation Obligations
 open Blocks Shape
 
-section Node
-
-open AC (ACParams Payload)
-
-variable {sp : ACParams}
-  {dg : Digest (List (FG.Att sp.n)) (Payload sp.n)} {H : Time → Set (Fin sp.n)}
-  {tr : GoldilocksTrace sp} {proposer : Nat → Fin sp.n}
-
-/-- An own proposal of a node honest at its cut is an acceptance, under collision freedom (the
-static `proposal_accepted` on the prefix through the cut). -/
-theorem proposal_accepted_at {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
-    (hnc : Compose.NoCollRun dg tr) {p : Fin sp.n} {k : Nat} (hp : p ∈ H (tr.time k))
-    {P : AC.Blk sp.n (List (FG.Att sp.n))} (hP : tr.ProposesAt p k P) : tr.AcceptAt p k P := by
-  have hP' : (tr.upTo (tr.time k)).ProposesAt p k P :=
-    ⟨(RunTrace.upTo_ownBlockAt tr).2 ⟨le_rfl, hP.1⟩, hP.2.1, hP.2.2⟩
-  exact ((RunTrace.upTo_acceptAt tr).1
-    (Compose.proposal_accepted (hrun.upTo (hrun.time_nonneg k)) (hnc.upTo _) hp hP')).2
-
-/-- **A node honest at its proposal is the designated proposer of its slot.** -/
-theorem proposesAt_designated_at {ini} (hrun : Growing.GoldilocksRun proposer dg H tr ini)
-    {p : Fin sp.n} {k : Nat} {P : AC.Blk sp.n (List (FG.Att sp.n))} (hp : p ∈ H (tr.time k))
-    (hP : tr.ProposesAt p k P) : p = proposer P.slot := by
-  have hk0 := hrun.time_nonneg k
-  obtain ⟨⟨⟨acc, hcB⟩, hpos⟩, hpp, -⟩ := hP
-  rcases Compose.blockCall_cases (hrun.upTo hk0).toLocalRun hp
-      ((Trace.upTo_callAt_of_le _ le_rfl).mpr hcB) with
-    hg | ⟨j, x, fgDue, rfl, -, hPr, d', pay', -, hB, -⟩
-  · have h := (hg.2.1 0 (List.length_pos_iff.2 hg.1)).2.2.2.1
-    simp only [Nat.add_zero] at h
-    exact absurd h hpos
-  rw [← hpp, hB]
-  exact hPr.2.2.symm
-
-end Node
-
 variable (S : Setup) (L : Contract ProgressReq) (V : Type) [Fintype V] [DecidableEq V]
-
-/-- Readiness at a larger duration is readiness at a smaller one. -/
-theorem confirmed_ready_mono_at (Q : ConfirmedQueryAt S L V) {c d : Time} (hcd : c ≤ d) {y t}
-    (h : Regimes.Growing.ReadyAt Q.trace Q.keys d y t) :
-    Regimes.Growing.ReadyAt Q.trace Q.keys c y t := by
-  refine ⟨h.1, fun τ hlo hhi => h.2 τ ?_ hhi⟩
-  exact (max_le_max_left 0 (sub_le_sub_right (sub_le_sub_left hcd t) 1)).trans hlo
-
-/-- The query's readiness duration covers the node catch-up. -/
-theorem confirmed_duration_supply_at (hL : SleepyNumbers S L) (Q : ConfirmedQueryAt S L V) :
-    Regimes.catchUp Q.params ≤ Q.duration :=
-  hL.catchUp_le Q.run Q.hn
 
 /-- A slot selected by the recurrence: after the query, its proposal margin `6Δ` before the
 deadline, its proposer ready at the slot time with the query's duration and still honest `Δ`
@@ -125,40 +81,6 @@ theorem confirmed_query_slot_at (hL : SleepyNumbers S L) (Q : ConfirmedQueryAt S
     rw [mem_honestKeysAt_iff S Q.run.2]
     exact hH
   exact ⟨⟨s, hs1, hlo, hmargin, hnode, hhold⟩⟩
-
-/-- The selected slot's actual canonical proposal event, at the slot time. -/
-theorem confirmed_slot_event_at (hL : SleepyNumbers S L) (Q : ConfirmedQueryAt S L V)
-    (W : ConfirmedProducerSlotAt S L V Q) :
-    ∃ (B : AC.Blk Q.params.n (List (FG.Att Q.params.n))) (k : Nat),
-      B.proposer = runProposer S Q.run.2 Q.hn W.slot ∧
-      Q.trace.ProposesAt B.proposer k B ∧ Q.trace.time k = Q.params.ts W.slot := by
-  obtain ⟨k, B, hp, ht⟩ := Regimes.Growing.ready_proposer_proposes_at
-    (simTraceAt_goldilocksRun S Q.run.2 Q.hn Q.valid)
-    (noCollRun_simTraceAt S Q.run.2 Q.hn Q.valid Q.noCollision)
-    W.positive (confirmed_ready_mono_at S L V Q (confirmed_duration_supply_at S L V hL Q) W.ready)
-  exact ⟨B, k, hp.2.1, hp.2.1 ▸ hp, ht⟩
-
-/-- Coverage of a confirmed proposal at every ready read at the deadline is the engine payload
-obligation: a proposal after the query by a key ready then, in every ready engine read at the
-deadline. -/
-theorem confirmed_payload_projection_at (Q : ConfirmedQueryAt S L V)
-    (h0 : 0 ≤ Q.query) (P : ConfirmedProposalAt Q)
-    (coverage : ∀ y j, Regimes.Growing.ReadyAt Q.trace Q.keys Q.duration y Q.deadline →
-      Regimes.CutAfter Q.trace j Q.deadline →
-      Anc (Q.trace.HonestBlocksAt Q.keys) P.block (Regimes.readAfter Q.trace y j Q.deadline)) :
-    ∃ τ k h, Q.query < τ ∧ Q.run.2.point.Ready Q.duration (Q.run.2.key k) τ ∧
-      HonestProposal Q.run.2 τ k h ∧ InBy Q.run.2 Q.duration .confirmed h Q.deadline := by
-  have hτ := h0.trans P.fresh.le
-  have hprop : Regimes.Growing.ReadyProposalAt Q.trace Q.keys Q.duration
-      (Q.trace.time P.cut) 0 P.block :=
-    ⟨_, P.cut, P.ready, by simpa using P.ready.1, P.proposal, rfl⟩
-  obtain ⟨k, hk, hr⟩ := ready_proposal_at S Q.run.2 Q.hn Q.valid
-    (P.bounded.trans Q.bounded) hprop
-  refine ⟨_, k, headerOf Q.params P.block, P.fresh, hk, hr, ?_⟩
-  exact confirmed_inBy_at S Q.run.2 Q.hn Q.valid
-    (noCollRun_simTraceAt S Q.run.2 Q.hn Q.valid Q.noCollision)
-    (mul_nonneg (Int.natCast_nonneg _) Q.run.1.ΔAC_pos.le)
-    hτ P.bounded Q.bounded hprop coverage
 
 end Consensus.Goldilocks.Obligations.Growing
 

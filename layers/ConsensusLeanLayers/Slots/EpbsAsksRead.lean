@@ -80,11 +80,11 @@ private theorem recorded_in {has S : Set (Spot r)} : ∀ (ws : List (Write V (Sp
     exacts [hE, h w List.mem_cons_self]
 
 section
-variable {c W η : Time} (R : TodayEpbsQuick.Runs ep.k ep.c (committee r c W η) slot Slots.Name.root (run r c W η) (mail r) (record r) justified (knows r) (honest r) (quick r))
+variable {c W η : Time} {f : Finality.Record V (Spot r)} {H : Set V} (R : TodayEpbsQuick.Runs ep.k ep.c (committee r c W η) slot Slots.Name.root (run r c W η) (mail r) f justified (knows r) H (quick r))
 include R
 
 /-- **Who is asked has the record of the level**, and has the place itself. -/
-theorem asked_record (hc : Clean r) {v : V} {i : Nat} (h : (display r).reads v i) :
+theorem asked_record (hc : Faithful r) {v : V} {i : Nat} (h : (display r).reads v i) :
     (moments r).record (quick r) (heardRun r c W η) (parts r c W η) v i = spot r (cutAt r v i).ac.latestConfirmed ∧ spot r (cutAt r v i).ac.latestConfirmed ∈ (cutAt r v i).has := by
   have hv := hc.exec
   have hi := h.1
@@ -139,7 +139,7 @@ theorem asked_record (hc : Clean r) {v : V} {i : Nat} (h : (display r).reads v i
     rw [record_late' h2, hT, e2, heard_record]
 
 /-- **So it shows the same**, in the engine and in the level. -/
-theorem asked_shows (hc : Clean r) {v : V} {i : Nat} (h : (display r).reads v i) (C : Spot r) :
+theorem asked_shows (hc : Faithful r) {v : V} {i : Nat} (h : (display r).reads v i) (C : Spot r) :
     ((moments r).display (quick r) (heardRun r c W η) (parts r c W η) (headThen r)).Shows v i C ↔ (display r).Shows v i C := by
   obtain ⟨h1, h2⟩ := asked_record R hc h
   have h3 : spot r (cutAt r v i).ac.latestConfirmed ∈ (display r).has v i := let ⟨A, hA, e, _⟩ := h2; ⟨A, hA, e⟩
@@ -154,15 +154,13 @@ theorem asked_shows (hc : Clean r) {v : V} {i : Nat} (h : (display r).reads v i)
   rw [e]
 end
 
-/-- **The moments of the engine**, with its heads, are moments of the level. -/
-theorem engine_asks (hc : Clean r) {c W η : Time} (hW : 4 * r.1.ΔAC ≤ W) (hη : η ≤ 0 ∨ 2 * r.1.ΔAC ≤ η) (hn : 3 * (honest r)ᶜ.ncard < 2 * Nat.card V) :
-    TodayEpbsQuick.Asks ep.k ep.c (committee r c W η) slot Slots.Name.root (heardRun r c W η) (mail r) (record r) justified (knows r) (quick r) (moments r) (headThen r) := by
-  have ho := honest_nonempty hn
-  obtain ⟨_, R, -⟩ := engineRuns r c W η hc hW hη hn
-  exact
-    { moments_fit hc hW hη ho R with
-      fits := fun v i _ x X hX hh => moments_fits hc ho v i x X hX hh
-      heads := fun v i h => asked_head hc c W η h }
+/-- **The moments of the engine**, with its heads, are moments of the level, also in a record with other votes. -/
+theorem engine_asks (hc : Faithful r) (ho : (honest r).Nonempty) {c W η : Time} (hW : 4 * r.1.ΔAC ≤ W) (hη : η ≤ 0 ∨ 2 * r.1.ΔAC ≤ η) {f : Finality.Record V (Spot r)} {H : Set V}
+    (R : TodayEpbsQuick.Runs ep.k ep.c (committee r c W η) slot Slots.Name.root (run r c W η) (mail r) f justified (knows r) H (quick r)) {L F : Spot r → Set (V × Nat × Spot r)} :
+    TodayEpbsQuick.Asks ep.k ep.c (committee r c W η) slot Slots.Name.root (heardRun r c W η) (mail r) { record r with leaving := L, finalizing := F } justified (knows r) (quick r) (moments r) (headThen r) :=
+  { moments_fit hc hW hη ho R with
+    fits := fun v i _ x X hX hh => moments_fits hc ho v i x X hX hh
+    heads := fun _ _ h => asked_head hc c W η h }
 
 omit [Ordered r] in
 variable (r) in
@@ -170,7 +168,7 @@ variable (r) in
 theorem asksRead : AsksRead r := by
   intro _ c W η hc hW hη hn
   obtain ⟨_, R, -⟩ := engineRuns r c W η hc hW hη hn
-  exact ⟨moments r, headThen r, engine_asks hc hW hη hn, fun _ _ => Iff.rfl, fun _ => rfl, fun _ => rfl, fun v i h C => asked_shows R hc h C⟩
+  exact ⟨moments r, headThen r, engine_asks hc (honest_nonempty hn) hW hη R, fun _ _ => Iff.rfl, fun _ => rfl, fun _ => rfl, fun v i h C => asked_shows R hc.toFaithful h C⟩
 
 omit [Ordered r] in
 /-- info: 'Consensus.Layers.Slots.EpbsRun.asksRead' depends on axioms: [propext, Classical.choice, Quot.sound] -/

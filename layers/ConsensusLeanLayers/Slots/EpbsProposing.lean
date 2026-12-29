@@ -35,7 +35,7 @@ open Consensus EpbsGoldilocks CallLog Chain Epbs Framed TodayEpbs Goldilocks.AC
 variable {ep : EpbsParams} {V : Type} [Fintype V] [DecidableEq V] [Nonempty V] {r : (epbsSystem ep V).Run}
 
 /-- **The block of an honest proposer**: it signs the block at the start of its slot, and has it itself then. -/
-theorem leader_block (hc : Clean r) (c W η : Time) [Ordered r] {p : V} {s : Nat} {Q : Proposal V (Spot r)} (h : (p, Q) ∈ (run r c W η).leaders (s + 1)) :
+theorem leader_block (hc : Faithful r) (c W η : Time) [Ordered r] {p : V} {s : Nat} {Q : Proposal V (Spot r)} (h : (p, Q) ∈ (run r c W η).leaders (s + 1)) :
     ∃ i o it, r.2.events[i]? = some (.tick p (4 * r.1.ΔAC * (s + 1 : Nat))) ∧ o ∈ r.2.releasesAt i ∧ o.msg = .item it ∧
       let B := it.beacon ep.genesisRoot (r.2.hash it) (r.2.ownKey p)
       B ∈ HonestBlocks r ∧ B.slot = s + 1 ∧ AcceptAt r p i B ∧ Proposed ep r i B ∧ Q = proposal ⟨B.root⟩ := by
@@ -86,7 +86,7 @@ private theorem views_proposer {sp : Goldilocks.AC.ACParams} (A : State sp.n) (�
   simp only [h, Nat.succ_ne_zero, dite_false, dite_true, ite_true, Nat.add_sub_cancel]
 
 /-- **An honest proposer builds on its head, and lists the votes that it has** (`Chain.Run.Follows.proposes`). `T` are the locks that bind it. -/
-theorem proposer_builds [Ordered r] (c W η : Time) (hc : Clean r) (ho : (honest r).Nonempty) {p : V} {s : Nat} {Q : Proposal V (Spot r)} (hQ : (p, Q) ∈ (run r c W η).leaders (s + 1)) :
+theorem proposer_builds [Ordered r] (c W η : Time) (hc : Faithful r) (ho : (honest r).Nonempty) {p : V} {s : Nat} {Q : Proposal V (Spot r)} (hQ : (p, Q) ∈ (run r c W η).leaders (s + 1)) :
     let R := run r c W η
     let m := atTick r p (4 * (s + 1))
     let Φ := m.fg.toFrame

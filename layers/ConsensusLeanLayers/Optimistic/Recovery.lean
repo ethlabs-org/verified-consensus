@@ -16,6 +16,22 @@ open Chain Finality Framed
 
 variable {V B : Type} [PartialOrder B] [OrderBot B]
 
+/-- **The chain is renewed in slot `a`**, with early confirmation: a node holds a lock on a block
+above height `H`, or has confirmed such a block early in this slot. The second case is needed
+because a validator can sign for finality with a block that it has just confirmed, before the lock
+is in its stock, and where that lock is stored depends on its limits then. Either way a lock on the
+block could be written, which is all that recovery uses. -/
+structure Renewed (f : Record V B) (P : Parts V B) (q : Quick V B) (r : Run V B) (g H a : Nat)
+    (o : Outcome V B) : Prop extends Today.Before r f o g H (fun i => a < i) where
+  good : o.GoodFrom g a
+  raised : ∃ v, (∃ X ∈ P.holds r v a, H < f.height X) ∨ ∃ x ∈ q.all v a, H < f.height x.block
+
+omit [OrderBot B] in
+/-- A chain that is renewed by a lock is renewed. -/
+theorem Renewed.of_lock {f : Record V B} {P : Parts V B} {q : Quick V B} {r : Run V B}
+    {g H a : Nat} {o : Outcome V B} (h : Today.Renewed f P r g H a o) : Renewed f P q r g H a o :=
+  ⟨h.toBefore, h.good, let ⟨v, X, hX, hh⟩ := h.raised; ⟨v, Or.inl ⟨X, hX, hh⟩⟩⟩
+
 /-- **Recovery.** Once the chain is renewed in slot `a`, all that `Today.Recovers` claims holds from
 this slot on, and what is shown early is safe. It is fast one slot later: until the vote of slot
 `a + 1` a node may keep an old lock against the renewed chain, and then it need not write a new
@@ -30,8 +46,8 @@ def Recovers (V B : Type) [PartialOrder B] [OrderBot B] (k c : Nat) : Prop :=
       let P := goldilocks k c committee rank (fun v t => (K v t).limits f) r.domain q
       let o := q.outcome P r
       Runs k c committee rank r f justified K honest q → (∀ s, (committee s).Nonempty) →
-        (∀ s ≥ g, 2 * (r.others s).ncard < (committee s).ncard) →
-        3 * {v | f.Offends v}.ncard < Nat.card V → Today.Renewed f P r g H a (o := o) →
+        Today.FewOthers committee r g →
+        3 * {v | f.Offends v}.ncard < Nat.card V → Renewed f P q r g H a o →
           Today.Recovered f P r a (o := o) ∧ q.Safe o 1 a ∧ q.Live P.size committee o 1 (a + 1)
 
 /-- **An optimistic lock can renew the chain before any count does.** There is a run with a bad slot

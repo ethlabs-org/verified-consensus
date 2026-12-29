@@ -12,7 +12,6 @@ import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.IngestInd
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.LocalStep
 import ConsensusLean.ProtocolBlocks.Lemmas.FG.Store.Invariant
 
-
 /-! # The lock chain at every cut of a run
 
 Every node of an ePBS run keeps, at every event cut, a reachable FG store whose parent edges all
@@ -751,29 +750,6 @@ theorem frame_wellFormed_atCut {V : Type} [Fintype V] [DecidableEq V]
   obtain ⟨hr, hb, -, hc⟩ := AC.nodeChain_iff.mp (nodeChain_atCut r v i)
   exact ⟨AC.erase_finite hr, AC.erase_injOn hr, AC.erase_F_mem hr, AC.erase_anchored hb, hc⟩
 
-/-- **The guarded lift between two cuts.** A node invariant `Q` carried by every engine step under
-the guard `G` (`NodeStepOn`), with `ok` "a part of an object released or received in the run",
-holds at cut `i` of node `v` once it holds at an earlier cut `i₀`, when `G` holds at the time of
-every event of `v` in between and none of them is a restart of `v`. This is the event walk
-(ticks and deliveries through every duty, own record and release) for invariants that start in
-the middle of a run. -/
-theorem nodeStepOn_between {V : Type} [Fintype V] [DecidableEq V]
-    (r : (epbsSystem ep V).Run) (hv : (epbsSystem ep V).Valid r) {G : Time → Prop}
-    {Q : Local ep (pubOf r.1) → Prop}
-    (H : NodeStepOn (fun x => ∃ w τ o, (r.2.releases w o τ ∨ r.2.receives w o τ) ∧ x ∈ o.parts)
-      G Q)
-    (v : V) {i₀ i : Nat} (hle : i₀ ≤ i) (hQ : Q (Reads.atCut r v i₀))
-    (hT : ∀ j, i₀ ≤ j → j < i → ∀ e, r.2.events[j]? = some e → e.node = v → G e.time)
-    (hno : ∀ j, i₀ ≤ j → j < i → ∀ w, r.2.events[j]? ≠ some (.restart v w)) :
-    Q (Reads.atCut r v i) := by
-  suffices h : Inv (RunOk r) Q (Reads.atCut r v i) from h.1.1
-  induction i, hle using Nat.le_induction with
-  | base => exact ⟨⟨hQ, nodeChain_atCut r v i₀⟩, seenOk_atCut r v i₀⟩
-  | succ i hi ih =>
-    exact inv_succ_exact hv H i (hT i hi (Nat.lt_succ_self i)) (hno i hi (Nat.lt_succ_self i))
-      (ih (fun j h1 h2 => hT j h1 (h2.trans (Nat.lt_succ_self i)))
-        fun j h1 h2 => hno j h1 (h2.trans (Nat.lt_succ_self i)))
-
 /-- **One node event under a step lift.** The step fields carry `Q` from cut `i` of `v` to cut
 `i + 1` when event `i` is not a restart of `v` and `G` holds at the time of event `i` (if it is a
 tick or delivery of `v`) and at the node's clock at cut `i`. With `Q` a relation to the state at
@@ -811,7 +787,6 @@ theorem tickPre_nil {V : Type} [Fintype V] [DecidableEq V] (r : (epbsSystem ep V
       ∃ inp, (tickPre r v j t []).1.st.node =
         {(Reads.atCut r v j).node with ac := {(Reads.atCut r v j).node.ac with input := inp}} :=
   ⟨rfl, _, rfl⟩
-
 
 /-- What a duty prefix of an awake tick, the rest of its duties and its gossip release, the tick
 releases. -/
@@ -900,20 +875,6 @@ theorem nodeStepOn_tickPre {V : Type} [Fintype V] [DecidableEq V]
     Q L ∧ AC.NodeChain (sp := params L) L.node ∧ L.time = t :=
   have h := inv_tickPre r H v he hw hG hds hQ
   ⟨h.1.1.1, h.1.1.2, h.2.2⟩
-
-
-/-- **A step lift from the duty prefix of a tick to the end of the tick.** `Q` at the node after
-the duties `pre` of `v`'s awake tick at event `j` (with `G` at its time `t`) holds at cut
-`j + 1`. With `Q` a relation to the prefix state, this carries it to the end of the event. -/
-theorem nodeStepOn_tickPost {V : Type} [Fintype V] [DecidableEq V]
-    (r : (epbsSystem ep V).Run) {G : Time → Prop} {Q : Local ep (pubOf r.1) → Prop}
-    (H : NodeStepOn (fun x => ∃ w τ o, (r.2.releases w o τ ∨ r.2.receives w o τ) ∧ x ∈ o.parts)
-      G Q) (v : V) {j : Nat} {t : Time}
-    (he : r.2.events[j]? = some (.tick v t)) (hw : r.1.awake v t = true) (hG : G t)
-    {pre post : List Duty} (hds : (protoOf (epbsFamily ep) r.1).duties t = pre ++ post)
-    (hQ : Q (tickPre r v j t pre).1.st) : Q (Reads.atCut r v (j + 1)) := by
-  have h0 := inv_tickPre r ((nodeLift_true _).on G).toStep v he hw hG hds trivial
-  exact inv_tickPost r H v he hw hG hds ⟨⟨⟨hQ, h0.1.1.2⟩, h0.1.2⟩, h0.2⟩
 
 /-- **A step lift from the tick's own AC call to the end of the tick.** `Q` after the AC tick
 call on the post-clock node of `v`'s awake tick at event `j` (the first duty) holds at cut

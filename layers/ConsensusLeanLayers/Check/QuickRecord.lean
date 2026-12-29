@@ -311,8 +311,7 @@ theorem kn_car {n m C} (hn : (q.outcome (wider k c committee way Φ dom q) r).Se
 theorem kn_all {n m C} (hn : (q.outcome (wider k c committee way Φ dom q) r).Settled life g n) (hm : (q.outcome (wider k c committee way Φ dom q) r).Settled life g m) (h : n + 1 < m) (hC : Kn (wider k c committee way Φ dom q) q r n C) : (r.outcome (wider k c committee way Φ dom q)).AllVoteFor m C :=
   D.solid_all (D.between hn hm (by omega) h.le) hm h (Or.inl (D.kn_car hn (D.between hn hm (by omega) h.le) (Nat.lt_succ_self n) hC))
 theorem solid_one {n X Y} (hn : (q.outcome (wider k c committee way Φ dom q) r).Settled life g n) (hX : Carried (wider k c committee way Φ dom q) q r n X ∨ r.Found n X) (hY : Carried (wider k c committee way Φ dom q) q r n Y ∨ r.Found n Y) : OneChain X Y :=
-  have T := D.round n hn
-  T.toTurn.solid_one (fun w => T.solid hX _ (T.root w _ (by omega))) hX hY
+  (D.round n hn).toTurn.solid_one hX hY
 /-- Two such blocks are on one chain. -/
 theorem kn_one {n m C E} (hn : (q.outcome (wider k c committee way Φ dom q) r).Settled life g n) (hm : (q.outcome (wider k c committee way Φ dom q) r).Settled life g m) (hC : Kn (wider k c committee way Φ dom q) q r n C) (hE : Kn (wider k c committee way Φ dom q) q r m E) : OneChain C E := by
   have ht := D.given.chain.tree
@@ -351,8 +350,9 @@ theorem Slot.round {s : Nat} (T : Slot k c committee way Φ dom q r s) : Round k
   have T' : Turn k c committee way Φ dom q r s := ⟨T.toGiven, Nat.zero_le s, T.good, T.arrive⟩
   obtain ⟨qr, hq, -⟩ := T'.reading
   have clear : ∀ C, (∀ X, Carried (wider k c committee way Φ dom q) q r s X → OneChain C X) → Clear Φ dom (wider k c committee way Φ dom q) r (s + 1) C := fun C hC => hq ▸ qr.isClear _ _ (T.uncontested hC)
-  refine ⟨T', fun v t h => T.root_carried h, clear, fun C hC w hw hW => ((clear C hC).2 w s rfl (T.chain.before s 4 5 (by omega) hw)).2 (T.ready hw) hW,
-    fun v t h E hE hall => T.law.free v (s + 1) t h E hE fun u i hi X hX => hall X (T.holds_carried (by omega) hX), fun w hw X hX => ?_, fun w hw X hX => ?_, fun w hw X hX => ?_⟩
+  refine ⟨T', fun v t h => T.root_carried h, clear, fun C hC w hw hW => ((clear C hC).2 w s rfl (T.chain.before s 4 5 (by omega) (T.chain.joined s hw))).2 hw (T.ready (T.chain.joined s hw)) hW,
+    fun v t h E hE hall => T.law.free v (s + 1) t h E hE fun u i hi X hX => hall X (T.holds_carried (by omega) hX),
+    fun v _ t _ h C hC hall hq => T.late v (s + 1) t (by omega) t le_rfl C hC (T.uncontested hall) hq, fun w hw X hX => ?_, fun w hw X hX => ?_, fun w hw X hX => ?_⟩
   · rcases way_binds_from hX with ⟨Y, hY, h⟩ | ⟨h, -⟩
     · exact T.down h (T.holds_carried le_rfl hY)
     · change 4 * s + 4 = 4 * s + 5 at h; omega
@@ -395,11 +395,10 @@ theorem notes (hr : Ruled k c committee way dom r f justified K honest q) {lo : 
 theorem Ruled.passes (hr : Ruled k c committee way dom r f justified K honest q) (tree : Tree B) (stores : ∀ v t t', t ≤ t' → r.has v t ⊆ r.has v t') {v s C} (held : ∀ u, ∀ i ≤ s, ∀ X ∈ (wider k c committee way (lim f K) dom q).holds r u i, OneChain C X)
     (quick : ∀ u, ∀ w ∈ q.all u (s + 1), OneChain C w.block) : Passes f justified r v s C := by
   intro N A _ hC
-  have down : ∀ w t (T T' : B), T ≤ T' → q.locked (level k c committee way (lim f K) dom q) r w t T' → q.locked (level k c committee way (lim f K) dom q) r w t T := fun w t T T' hT h =>
-    h.imp (fun ⟨h2, X, hX, h3⟩ => ⟨h2, X, hX, hT.trans h3⟩) fun ⟨h2, L, hL, h3⟩ => ⟨h2, L, hL, hT.trans h3⟩
+  have down : ∀ w t (T T' : B), T ≤ T' → q.signs (level k c committee way (lim f K) dom q) r w t T' → q.signs (level k c committee way (lim f K) dom q) r w t T := fun _ _ _ _ => signs_down
   obtain ⟨l0, -⟩ := lawAt hr.finality hr.tied hr.enough down stores
-  have signed : ∀ b ∈ N.chains, ∀ e T, Record.Passed (twoThirds V B) (f.leaving b) (e, T) → T = ⊥ ∨ Old (q.locked (level k c committee way (lim f K) dom q) r) (4 * s + 6) T := fun b hb e T => l0 v _ b e T (A.sub hb)
-  have := fitsKnown hr.finality hr.tied.grows hr.tied.justifies ((hr.tied.knows.finite v _).subset A.sub) A.below (A.root.elim Or.inl fun ⟨b, hb, h, hF⟩ => signed b hb h _ (hr.finality.finalize b h _ hF).2.2.2.1)
+  have signed : ∀ b ∈ N.chains, ∀ p, f.Decided justified (twoThirds V B) b p → p.2 = ⊥ ∨ Old (q.signs (level k c committee way (lim f K) dom q) r) (4 * s + 6) p.2 := fun b hb p => l0 v _ b p (A.sub hb)
+  have := fitsKnown hr.finality hr.tied.grows hr.tied.justifies ((hr.tied.knows.finite v _).subset A.sub) A.below (A.root.elim Or.inl fun ⟨b, hb, h, hF⟩ => signed b hb _ (hr.finality.decided hF))
     A.pair signed hC (fun T hT => ?_) (D := Set.univ) trivial fun _ _ _ => trivial
   · rwa [inside_univ] at this
   · rcases (level_old hT).2 (show 4 * s + 6 ≤ 4 * (s + 1) + 2 by omega) with ⟨u, i, hi, X, hX, h1⟩ | ⟨u, w, hw, h1⟩
@@ -422,9 +421,9 @@ variable {i : Nat} (T : Turn k c committee way (lim f K) dom q r i g) (hF : Fol 
 include T hF hN cN
 
 /-- At any moment of the slot a node's limits allow each carried block that it knows, if it knows the block of the renewal. -/
-theorem fits_known {M : Known B} {v t D} (A : Knowing f justified r M v t) (ht : t ≤ 4 * (i + 1) + 1) (hD : Carried (wider k c committee way (lim f K) dom q) q r i D) (h1 : D ∈ M.chains) (h2 : N ∈ M.chains) : (M.limits f).Fits D := by
+theorem fits_known {M : Known B} {v t D} (A : Knowing f justified r M v t) (ht : t ≤ 4 * (i + 1)) (hD : Carried (wider k c committee way (lim f K) dom q) q r i D) (h1 : D ∈ M.chains) (h2 : N ∈ M.chains) : (M.limits f).Fits D := by
   have high : ∀ {C}, H < f.height C → C ∈ M.chains → Carried (wider k c committee way (lim f K) dom q) q r i C → (M.limits f).Fits C := fun hC hk cC => by
-    have := S.fits_at T hF A ht hk hC (fun X hX => T.carried_one cC hX) (D := Set.univ) trivial fun _ _ _ => trivial
+    have := S.fits_at T hF A (Or.inl ht) hk hC (fun X hX => T.carried_one cC hX) (D := Set.univ) trivial fun _ _ _ => trivial
     rwa [inside_univ] at this
   by_cases hh : H < f.height D
   · exact high hh h1 hD
@@ -497,7 +496,7 @@ theorem rounds_renewal (gd : ∀ i, g ≤ i → i ≤ a → (q.outcome (wider k 
   · -- an older lock at the vote before
     have hF' : ∀ i, g ≤ i → i ≤ m → Fol k c H committee way dom r f K q i := fun i _ h => S.fol i fun i' h1 h2 => good hm i' h1 (by omega)
     have hv5 := G.chain.before m 5 6 (by omega) hvm
-    have aw : ∀ i, g ≤ i → i ≤ m → v ∈ r.up i 5 := fun i h1 h2 => h2.lt_or_eq.elim (S.stayed m (fun i h1 h2 => good hm i h1 h2.le) v (G.chain.before m 4 5 (by omega) hv5) i h1) fun h => h ▸ hv5
+    have aw : ∀ i, g ≤ i → i ≤ m → v ∈ r.up i 5 ∨ Later H k committee r f q i := fun i h1 h2 => h2.lt_or_eq.elim (S.stayed m (fun i h1 h2 => good hm i h1 h2.le) v (G.chain.before m 4 5 (by omega) hv5) i h1) fun h => Or.inl (h ▸ hv5)
     have one := S.lock_one (by omega) hN.high hN.firm (good hm) hF' aw L hL
     obtain ⟨M, hM, h2, -⟩ := after_older L hL
     obtain ⟨-, i, h3, -, h4⟩ := stock_firm (way := way) hM
@@ -533,9 +532,13 @@ theorem passes_settled (gd : ∀ i, g ≤ i → i ≤ a → (q.outcome (wider k 
   -- what was signed above height `H` is known
   have sig : ∀ {b h Y}, b ∈ M.chains → H < f.height Y → Record.Passed (twoThirds V B) (f.leaving b) (h, Y) → Kn (wider k c committee way (lim f K) dom q) q r s Y := by
     intro b h Y hb hY hq
+    have hgs := T.from'
     rcases S.passed_rest (A.sub hb) hq with e | ⟨i, ⟨h1, h2⟩ | ⟨h1, h2⟩⟩
     · exact Or.inl (Or.inl (Or.inl fun _ _ => e.le.trans bot_le))
-    · exact Or.inl (Or.inl (Or.inl (hF i (by omega) Y hY (Or.inl h1))))
+    · rcases Nat.lt_or_ge i s with h3 | h3
+      · exact Or.inl (Or.inl (Or.inl (hF i h3 Y hY (Or.inl h1))))
+      · obtain rfl : i = s := by omega
+        exact Or.inl (Or.inr h1.found)
     · rcases Nat.lt_trichotomy i s with h3 | rfl | h3
       · exact Or.inl (Or.inl (Or.inl (hF i h3 Y hY (Or.inr h1))))
       · exact Or.inl (Or.inl (Or.inr h1))
@@ -546,7 +549,7 @@ theorem passes_settled (gd : ∀ i, g ≤ i → i ≤ a → (q.outcome (wider k 
     have hro : OneChain E M.root := (S.root_at T hF A (by omega)).elim (fun h => D.kn_one hs hs kE (Or.inl (Or.inl h))) fun h => Or.inr (h.2 E hE)
     refine hro.symm.imp (fun hr => ?_) id
     have := Today.crosses_if S.runs.finality S.runs.tied.grows S.runs.tied.justifies ((S.runs.tied.knows.finite v _).subset A.sub) A.below A.pair hr hEk (D := Set.univ) trivial
-      fun hb hh hq hn => ⟨trivial, (D.kn_one hs hs kE (sig hb (by omega) hq)).resolve_right hn⟩
+      fun hb hh hq hn => ⟨trivial, (D.kn_one hs hs kE (sig hb (by omega) hq.2.1)).resolve_right hn⟩
     rwa [inside_univ] at this
   by_cases hh : H < f.height C
   · exact high hh hk hC

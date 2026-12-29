@@ -99,7 +99,7 @@ private theorem Carries.try (H : Carries v i i' I) {k j : Nat} (h1 : i ≤ k) (h
 
 omit [Ordered r] in
 /-- One call keeps it. -/
-private theorem Carries.call (hc : Clean r) (H : Carries v i i' I) {k j : Nat} (h1 : i ≤ k) (h2 : k < i') {e} {ℓ} (he : (eventLog r v k)[j]? = some e) (hl : e.cut = .ac ℓ) {ms : List (Nat × Moment r)}
+private theorem Carries.call (hc : Faithful r) (H : Carries v i i' I) {k j : Nat} (h1 : i ≤ k) (h2 : k < i') {e} {ℓ} (he : (eventLog r v k)[j]? = some e) (hl : e.cut = .ac ℓ) {ms : List (Nat × Moment r)}
     (P : I ms { before r v k j with ac := e.acPre }) : I (ms ++ (atCall r v k j).map (k, ·)) { before r v k j with ac := e.acPost } := by
   have hv := hc.exec
   obtain ⟨ev, hev, hy, hte, h0, hh⟩ := call_event hv he
@@ -199,7 +199,7 @@ private theorem Carries.call (hc : Clean r) (H : Carries v i i' I) {k j : Nat} (
   · exact absurd hcl hr
 
 /-- One event keeps it. -/
-private theorem Carries.event (hc : Clean r) (H : Carries v i i' I) {k : Nat} (h1 : i ≤ k) (h2 : k < i') {ms : List (Nat × Moment r)} (P : I ms (cutAt r v k)) : I (ms ++ (checks r v k).map (k, ·)) (cutAt r v (k + 1)) := by
+private theorem Carries.event (hc : Faithful r) (H : Carries v i i' I) {k : Nat} (h1 : i ≤ k) (h2 : k < i') {ms : List (Nat × Moment r)} (P : I ms (cutAt r v k)) : I (ms ++ (checks r v k).map (k, ·)) (cutAt r v (k + 1)) := by
   have hv := hc.exec
   by_cases hy : ∃ ev, r.2.events[k]? = some ev ∧ ev.node = v
   swap
@@ -233,7 +233,7 @@ variable (r) in
 @[expose] noncomputable def checksFrom (v : V) (i n : Nat) : List (Nat × Moment r) := (List.range n).flatMap fun l => (checks r v (i + l)).map (i + l, ·)
 
 /-- **From cut to cut.** -/
-theorem Carries.cuts (hc : Clean r) (H : Carries v i i' I) (P : I [] (cutAt r v i)) {n : Nat} (hn : i + n ≤ i') : I (checksFrom r v i n) (cutAt r v (i + n)) := by
+theorem Carries.cuts (hc : Faithful r) (H : Carries v i i' I) (P : I [] (cutAt r v i)) {n : Nat} (hn : i + n ≤ i') : I (checksFrom r v i n) (cutAt r v (i + n)) := by
   induction n with
   | zero => exact P
   | succ n ih =>
