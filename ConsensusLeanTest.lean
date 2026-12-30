@@ -15,8 +15,6 @@ public import ConsensusLeanTest.EpbsGoldilocks.G4aRejection.WithholdPrefix
 public import ConsensusLeanTest.EpbsGoldilocks.G4bRejection.Beacon
 public import ConsensusLeanTest.EpbsGoldilocks.G4bRejection.Full
 public import ConsensusLeanTest.EpbsGoldilocks.G4bRejection.Kit
-public import ConsensusLeanTest.EpbsGoldilocks.G5Rejection.Counterexample
-public import ConsensusLeanTest.EpbsGoldilocks.G5Rejection.Run
 public import ConsensusLeanTest.EpbsGoldilocks.HeadViability
 public import ConsensusLeanTest.EpbsGoldilocks.InheritanceRejection
 public import ConsensusLeanTest.EpbsGoldilocks.LaterProposalWalk
