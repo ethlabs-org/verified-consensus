@@ -19,8 +19,6 @@ noncomputable abbrev RHof (hz : Nat) : (epbsSystem epH VH).Run := ⟨envH, runH 
 /-- HK as a run of the system. -/
 noncomputable abbrev RH : (epbsSystem epH VH).Run := RHof 18
 
-theorem vh_cases (v : VH) : v = 0 ∨ v = 1 := by revert v; decide
-
 theorem selH_valid : baseH.SelValid := by
   intro r
   change (selection epH 2 r).Admits (selH r)

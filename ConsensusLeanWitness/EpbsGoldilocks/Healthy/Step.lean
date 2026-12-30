@@ -388,12 +388,6 @@ theorem actN_out {S : Sym} (h : OutOk S) (d : PH.Duty) (hp : PropSeen S d) :
       (List.all_eq_true.1 (List.all_eq_true.1 hp c hc) y hy)⟩
     dsimp only [actN]; split <;> exact h
 
-/-- `OutOk` survives a duty whatever a proposal carries. -/
-theorem actN_outOk {S : Sym} (h : OutOk S) (d : PH.Duty) : OutOk (actN S d).1 := by
-  cases d with
-  | propose s => dsimp only [actN]; split <;> exact h
-  | _ => exact (actN_out h _ (by trivial)).1
-
 theorem actN_fr {S : Sym} (h : FrS S) (hS : S.Ok) (d : PH.Duty) : FrS (actN S d).1 := by
   cases d with
   | tick t =>

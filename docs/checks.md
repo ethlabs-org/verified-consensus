@@ -122,8 +122,7 @@ root or prefix with descendants.
 ## Witness library
 
 `ConsensusLeanWitness` (root `ConsensusLeanWitness.lean`, modules under `ConsensusLeanWitness/`) holds witness runs
-whose kernel check needs more memory than the default 16 GB tier. The Healthy kit's run HK (horizon 18) needs about 9 GB; its
-run HL (horizon 62, `HLCheck.lean`) is decided in segments of times (`Segs.lean`), the largest about 22 GB.
+whose kernel check needs much memory. The one there is, the Healthy kit's run HK (horizon 18), needs about 11 GiB.
 It may import `ConsensusLean` and `ConsensusLeanTest`, and nothing imports it. It is a `separate` library in
 `scripts/boundaries.toml` (layer `Witness`, like the tests, no `sorry`): `lake build` and `lake test` never build it,
 it is no default target, and `scripts/check.sh` never builds it, in any mode (steps 1, 3, 3b, 4, 5 and 10 and the
