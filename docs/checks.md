@@ -9,7 +9,7 @@ Everything outside the trusted files is checked by Lean; `scripts/check.sh` chec
 
 0. **Pins:** exact toolchain, manifest, clean dependency checkouts and Lake's resolved search path match `scripts/pins.toml`.
 1. **Build:** compile `ConsensusLean` (the default target), `ConsensusLeanTest` (what `lake test` builds), `Solution`, the layered model `ConsensusLeanLayers`, the challenge, check-decls and axiom-audit with `lake build --wfail --iofail` (any warning or info message fails, also one Lake replays from a built module; `warn.sorry = false` in the lakefile keeps `sorry` silent), and the deliberately bad fixtures without; `--no-build` still checks Lake freshness.
-2. **Boundaries:** enforce the layer matrix, the Init chain, root coverage, library inventory and pinned-base names with `scripts/check-boundaries.py` (source-level, no build). It covers the separate witness library too, which no other step builds ("Witness library" below). The static reuse API (`[[reuse]]`) names, per area, the exact static modules the dynasty proofs may import beyond their `allow` rows and the module prefixes (dynasty directories or exact modules) that may import them, in place of per-module exceptions; an unused, redundant, trusted or protected entry or consumer fails as config. The two sides come from the `[[independence]]` excludes (no second list): a consumer prefix that lies under no exclude prefix of any entry (a static module taking reuse) or a listed module under one (a dynasty module offered as static) fails as config; the "a third of a directory's modules" rule for choosing consumer directories is a convention, not checked. Static independence is its own rule, independent of the matrix, the exceptions and the static reuse API: each `[[independence]]` entry fails (`FAIL[independence]`, with the import path) if the import closure of its roots reaches an excluded prefix. The entry "static" names the dynasty families once, in its `exclude` list; every other module of `ConsensusLean` (`outside = true`), both static surfaces and the trusted layers reach none of them. `Solution` is no root: it proves the certified statements of both kinds. A new directory is therefore checked without an entry, and one that imports a family fails until it is listed as a family. A second entry keeps the static Goldilocks surface and the trusted layers off `Instances.EpbsGoldilocks`. A family that meets no module fails as config.
+2. **Boundaries:** enforce the layer matrix, the Init chain, root coverage, library inventory and pinned-base names with `scripts/check-boundaries.py` (source-level, no build). It covers the separate witness library too, which no step of `check.sh` builds ("Witness library" below). The static reuse API (`[[reuse]]`) names, per area, the exact static modules the dynasty proofs may import beyond their `allow` rows and the module prefixes (dynasty directories or exact modules) that may import them, in place of per-module exceptions; an unused, redundant, trusted or protected entry or consumer fails as config. The two sides come from the `[[independence]]` excludes (no second list): a consumer prefix that lies under no exclude prefix of any entry (a static module taking reuse) or a listed module under one (a dynasty module offered as static) fails as config; the "a third of a directory's modules" rule for choosing consumer directories is a convention, not checked. Static independence is its own rule, independent of the matrix, the exceptions and the static reuse API: each `[[independence]]` entry fails (`FAIL[independence]`, with the import path) if the import closure of its roots reaches an excluded prefix. The entry "static" names the dynasty families once, in its `exclude` list; every other module of `ConsensusLean` (`outside = true`), both static surfaces and the trusted layers reach none of them. `Solution` is no root: it proves the certified statements of both kinds. A new directory is therefore checked without an entry, and one that imports a family fails until it is listed as a family. A second entry keeps the static Goldilocks surface and the trusted layers off `Instances.EpbsGoldilocks`. A family that meets no module fails as config.
 2b. **Linarith front end:** every module of the checked libraries that calls plain `linarith`/`nlinarith` (no `only`, no `!`, no configuration such as `(config := c)`, `(preprocessors := ps)` or `-flag`: the only forms the front end changes) and may import the `Lemmas` layer imports `ConsensusLean.Lemmas.Tactic.Linarith` (directly, or through the root `ConsensusLean`; an import command may span lines), except the modules in the `EXEMPT` table of `scripts/linarith-imports.py`, each with the measured reason the front end shows no gain there; an exemption that no longer applies fails. The scan is lexical (source-level, no build): outside comments and strings, the word `linarith` counts as a call unless one of those forms follows, so a declaration named `linarith` would count while `«linarith»` does not. Without `--check` the script adds the missing imports. It guards build time, not trust: the front end changes only how `linarith` searches, and the kernel checks every certificate either way.
 2c. **Imports of the layers:** `layers/imports.py` checks that the generic layer imports nothing else of the project, and that Simplex and the longest chain import only the generic layer (source-level, no build).
 3. **Declarations:** EthLib check-decls runs once per library scope (`ConsensusLean`, `ConsensusLeanTest`, `Solution`), checking every module for extra axioms, unfinished proofs, opaque/unsafe/partial declarations, extern/implemented_by/csimp and opaque reachability; empty scopes fail. A `sorry` fails, wherever it is (no layer of `scripts/boundaries.toml` sets `sorry = true`).
@@ -51,7 +51,7 @@ Only an unsplit `--full` ends with `check.sh: ALL CHECKS PASSED`; a `--split` pa
 CI is GitHub Actions. A green CI result means the GitHub check of the commit: `check`
 (`.github/workflows/ci.yml`: the fast tier and the review boundary) on every pull request and every push to
 `main`, and `full` (`.github/workflows/full.yml`: the full tier, in two parallel parts) nightly at 03:17 UTC, on
-`milestone*`/`release*` tags and on demand. `tex` (`.github/workflows/tex.yml`) compiles every TeX document under
+`milestone*`/`release*` tags and on demand. `full` also builds the witness library in a job of its own. `tex` (`.github/workflows/tex.yml`) compiles every TeX document under
 `specs/` on its own when `specs/**` changes. `check` runs fast mode (no replay, `lake check` or comparator;
 check-decls, axiom audit, snapshot diff and review pins included) on every pull request (its merge commit) and every
 push to `main`, with docs-only changes in `--changed` mode, plus review-boundary and its self-test. Review-boundary
@@ -133,7 +133,11 @@ and `FAIL[separate]` for an import of it from another library), step 2b and step
 `scripts/check-witness.sh` builds it with `lake build --wfail --iofail` and gates it as step 3b gates the tests: every
 declaration of the library, in the closure of its root, uses only `propext`, `Classical.choice` and `Quot.sound`
 (axiom-audit; a library with no module but its root has nothing to audit). It prints the build's wall time and peak
-memory. There is no CI workflow for it: the hosted runners this repository uses (`ubuntu-latest`) have 16 GB.
+memory.
+
+**In CI,** the `witness` job of the `full` workflow runs this script, one module at a time so that it fits in the 16 GB of a
+hosted runner. So it runs nightly, on `milestone*`/`release*` tags and on demand, after both parts of `check.sh --full` have
+passed. `check` doesn't run it: a push or a pull request that breaks a witness stays green until the next `full` run.
 
 **When a change needs it.** A change needs a passing witness build before it lands if it alters any file that
 `ConsensusLeanWitness` imports, directly or indirectly, or the toolchain, the build configuration or this check itself.
@@ -153,11 +157,14 @@ git diff --name-only --no-renames origin/main...HEAD | while read -r f; do
 done
 ```
 
-**How to run it.** In a job or on a machine with at least 32 GB for this build:
+**How to run it.** A `full` run on the branch does it (`gh workflow run full.yml --ref <branch>`; look for a green
+`Witness library` job on the exact commit). By hand, on a machine with 16 GB:
 
 ```bash
-WITNESS_NO_JOB=1 LEAN_NUM_THREADS=6 scripts/check-witness.sh
+WITNESS_NO_JOB=1 LEAN_NUM_THREADS=1 scripts/check-witness.sh
 ```
+
+`LEAN_NUM_THREADS=1` makes Lake build one module at a time. With more memory a higher number is faster.
 
 The last line must be `check-witness: PASSED (ConsensusLeanWitness)`; with `RUN_DIR` set it is also written, with the
 commit, to `$RUN_DIR/witness-result`. The landing report records it for the exact commit, next to the `full` run. Like `check.sh`,

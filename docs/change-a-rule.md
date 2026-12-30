@@ -204,8 +204,8 @@ Raising a threshold from three quarters to four fifths shows what a search for t
   the library, the layers and the tests for each form.
 - **Tests can go stale without breaking.** Some write the number themselves and still build, but no longer test the rule: 75 of
   100 votes were enough before, and are not any more. Check for each example that it is still on the intended side.
-- **The witness library has its own copies**, for example in `ConsensusLeanWitness/EpbsGoldilocks/Healthy/Walk.lean`. No default
-  check builds it.
+- **The witness library has its own copies**, for example in `ConsensusLeanWitness/EpbsGoldilocks/Healthy/Walk.lean`. `check.sh`
+  doesn't build it, so a mistake there shows only in the nightly `full` run.
 
 ## 6. Update the records and run the checks
 
@@ -223,7 +223,7 @@ Raising a threshold from three quarters to four fifths shows what a search for t
 - **The notes of the layers:** `layers/CERTIFIED.md` and `layers/CERTIFIED-EPBS.md` compare the numbers and guarantees with the
   certified ones, and `layers/TODAY.md` lists what stands for what.
 - **Checks:** `RUN_DIR="$(mktemp -d)" scripts/check-changed.sh` before the commit. It follows a change through the layers to
-  `Solution`, and builds all layers if one of them is reached. A change to `Spec/` rebuilds most of the library. It usually also needs the witness build, on a machine with more memory:
+  `Solution`, and builds all layers if one of them is reached. A change to `Spec/` rebuilds most of the library. It usually also needs the witness build:
   [`checks.md`](checks.md#witness-library) has a command that tells you.
 
 ## Keep the next rule change local

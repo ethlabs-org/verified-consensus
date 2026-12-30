@@ -129,7 +129,7 @@ simple to the detailed; [`DESIGN.md`](../layers/DESIGN.md) explains the design:
 | The headline of a protocol | `Instances/<P>/Statements`. It is certified only once it is in `Challenge.lean` ([`decisions.md`](decisions.md#trusted-surface-and-challenge-scope)). |
 | An argument over several slots, for Goldilocks, ePBS or both | `layers/ConsensusLeanLayers/`: on paper in the folder of its rule, its link to the engine in `Slots/` ([`DESIGN.md`](../layers/DESIGN.md)) |
 | A finished result about rules or every run | `Instances/<P>/Proofs/<M>/Main.lean`, with its own `[[layer]]` |
-| A test, a counterexample or a witness run | `ConsensusLeanTest/<P>/<part>`; `ConsensusLeanWitness/` if it needs more memory than the 16 GB CI runners have ([`checks.md`](checks.md#witness-library)) |
+| A test, a counterexample or a witness run | `ConsensusLeanTest/<P>/<part>`; `ConsensusLeanWitness/` if one module needs so much memory that it can't build beside others on a 16 GB CI runner ([`checks.md`](checks.md#witness-library)) |
 
 Then run `scripts/mk-roots.sh`, which adds the module to the generated root (for a witness, the command in
 [`checks.md`](checks.md#witness-library)), and `python3 -I scripts/check-boundaries.py`:
@@ -148,7 +148,7 @@ Then run `scripts/mk-roots.sh`, which adds the module to the generated root (for
   the two.
 - `ConsensusLeanTest/`: tests by layer and by part of each protocol, and the pins of statements and axioms. `lake
   test` builds it. [`scenario-coverage.md`](scenario-coverage.md) says which test covers which premise.
-- `ConsensusLeanWitness/`: witness runs too large for the default checks.
+- `ConsensusLeanWitness/`: witness runs that need too much memory for the default checks; the nightly CI run builds them.
 - `layers/`: the layered model, from which `Solution` proves the certified theorems ([`DESIGN.md`](../layers/DESIGN.md)). It is
   a library of the root package, which `scripts/check.sh` builds and checks whole.
 - `specs/<protocol>/tex/`: the protocol text and its claims. [`goldilocks-mapping.md`](goldilocks-mapping.md) and

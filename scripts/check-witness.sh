@@ -5,7 +5,8 @@
 # sorryAx, no native_decide, no declared axiom). check.sh never builds them; its source-level steps (2, 2b, 7)
 # still check them. docs/checks.md "Witness library".
 #
-# Their kernel check needs more memory than the default 16 GB tier, so on a machine with `job` (ethlabs-box) the
+# Their largest kernel check needs about 11 GiB. With LEAN_NUM_THREADS=1 Lake builds one module at a time, which fits
+# in 16 GB; that is how the `witness` job of .github/workflows/full.yml runs it. On a machine with `job` (ethlabs-box) the
 # script runs itself as `job --heavy --mem $WITNESS_MEM <scope> witness` (default 28G, scope
 # $WITNESS_SCOPE or eth-consensus-lean) and returns at once; the result is the job's log and
 # $RUN_DIR/witness-result. WITNESS_NO_JOB=1 runs it in place (inside a job, or on a large enough machine).

@@ -1100,8 +1100,8 @@ recorded reason says so. The rules are in `specs/epbs-goldilocks/tex/spec.tex`.
   where the full checks run (the `full` workflow and the development setup); without it they are skipped and
   listed as CI-only.
 - **CI is GitHub Actions.** `check` (`.github/workflows/ci.yml`) runs the fast tier and the review boundary on
-  every pull request and every push to `main`; `full` (`full.yml`) runs the full tier nightly, on
-  `milestone*`/`release*` tags and on demand. Green CI is the GitHub check of the commit; full-tier certification
+  every pull request and every push to `main`; `full` (`full.yml`) runs the full tier and builds the
+  witness library nightly, on `milestone*`/`release*` tags and on demand. Green CI is the GitHub check of the commit; full-tier certification
   is a passing `full` run of the named commit. Reason: the standard public runners are free for a public
   repository, and a fresh hosted runner is the sandbox for a head's code. PRs run on `pull_request` (never
   `pull_request_target`) with a read-only token and no secrets.

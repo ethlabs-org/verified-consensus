@@ -62,8 +62,8 @@ name = "Solution"
 # `separate`: a lib that no step of scripts/check.sh builds or checks against build output (steps 1, 3, 3b, 4, 5,
 # 10 and the --changed cone leave it out; the source-level steps 2, 2b and 7 cover it); its own runner builds and
 # audits it. Never a default target or the test driver, and no module of another lib may import it.
-# ConsensusLeanWitness: witness runs whose kernel check needs more than the 16 GB default tier
-# (scripts/check-witness.sh, docs/checks.md "Witness library").
+# ConsensusLeanWitness: witness runs whose kernel check needs too much memory to build beside other modules
+# (scripts/check-witness.sh, nightly in full.yml; docs/checks.md "Witness library").
 
 [[lib]]
 name = "ConsensusLeanWitness"
@@ -1101,7 +1101,7 @@ expose = true
 allow = ["Test"]
 may_import_roots = true
 may_import_all = true
-about = "witness runs too large for the default memory tier (scripts/check-witness.sh)"
+about = "witness runs that need too much memory for the default checks (scripts/check-witness.sh)"
 
 [[layer]]
 name = "Instances.Goldilocks.TableRule"

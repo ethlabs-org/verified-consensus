@@ -56,7 +56,7 @@ globs = ["ConsensusLeanLayers.+"]
 name = "ConsensusLeanTest"
 globs = ["ConsensusLeanTest.*"]
 
-# Witness runs whose kernel check needs more memory than the default 16 GB tier (docs/checks.md "Witness
+# Witness runs whose kernel check needs too much memory to build beside other modules (docs/checks.md "Witness
 # library"): built only by scripts/check-witness.sh, never by `lake build`, `lake test` or scripts/check.sh.
 # Root generated likewise (`lake exe mk_all --lib ConsensusLeanWitness --module`).
 [[lean_lib]]

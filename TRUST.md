@@ -125,8 +125,8 @@ Goldilocks restart is covered by the protected-surface snapshot and the Lean bui
 regression theorems. No source-migration helper is part of that assurance.
 
 CI is GitHub Actions: `check` runs the fast mode on every pull request and every push to `main`; `full` runs
-everything (kernel replay, `lake check`, the paranoid comparator) nightly, on milestone and release tags and on
-demand. A pull request runs on the `pull_request` event with a read-only token and no secrets, so the scripts of a
+everything (kernel replay, `lake check`, the paranoid comparator, the witness library) nightly, on milestone and
+release tags and on demand. A pull request runs on the `pull_request` event with a read-only token and no secrets, so the scripts of a
 head can change nothing but its own check result. Full CI rejects any skipped step and a dirty tree. "Certified"
 means a passing `full` run of a named main commit. `check` also checks commit email addresses against a public
 allowlist: a privacy check, not a trust check.

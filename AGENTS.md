@@ -45,10 +45,10 @@ tasks), `docs/roadmap.md` (milestones and their status) and `docs/decisions.md` 
   (`CONTRIBUTING.md`).
 - **CI** is GitHub Actions: `.github/workflows/ci.yml` (`check`) runs the fast tier and the review boundary on
   every pull request and every push to `main`; `full.yml` (`full`) runs the full tier (kernel replay,
-  `lake check`, `lake comparator --paranoid`, the rebuild canary) nightly, on `milestone*`/`release*` tags and on
-  demand (`gh workflow run full.yml --ref <ref>`; run it for milestones and toolchain or Mathlib bumps). Green
-  CI means the GitHub check of the commit: `check` for a pull request or a main head, `full` for full
-  certification.
+  `lake check`, `lake comparator --paranoid`, the rebuild canary) and the witness library nightly, on
+  `milestone*`/`release*` tags and on demand (`gh workflow run full.yml --ref <ref>`; run it for milestones and
+  toolchain or Mathlib bumps). Green CI means the GitHub check of the commit: `check` for a pull request or a
+  main head, `full` for full certification.
 - **Commit messages** state the reason if the change makes build or CI time worse, and name the declarations
   added or changed, their assumptions, every open `sorry`, and the commands actually run with their result.
   Never claim a check you did not run. Two requirements are checked: a `Trusted-surface:` line in every
