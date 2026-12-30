@@ -138,10 +138,10 @@ structure Through [OrderBot B] (k life : Nat) : Prop where
   roots : ∀ v t,
     d.root v t = ⊥ ∨ ∃ u, ∃ j < slotAt t, o.confirms u j (d.root v t)
   /-- No root is ever against `C`. -/
-  one : ∀ m e u s C, o.Outage k life m e → s + k + 1 ≤ m → o.confirms u s C →
+  one : ∀ m e u s C, o.Outage k life m e → s + k ≤ m → o.confirms u s C →
     ∀ v t, (∀ i, e ≤ i → i < slotAt t → o.good i) → OneChain C (d.root v t)
   /-- Heads extend `C` after the first good slot. -/
-  voted : ∀ m e u s C, o.Outage k life m e → s + k + 1 ≤ m → o.confirms u s C →
+  voted : ∀ m e u s C, o.Outage k life m e → s + k ≤ m → o.confirms u s C →
     ∀ v t, e < slotAt t → o.GoodFrom e (slotAt t) → d.reads v t → C ≤ d.head v t
 
 end
@@ -177,9 +177,9 @@ def Live (life g : Nat) (progress : Nat → Prop := fun _ => True) : Prop :=
 from the count of the first good slot on. Meanwhile a node that was awake before the outage shows
 nothing against it. -/
 def Survives (k life : Nat) : Prop :=
-  ∀ m e u t₀ C, o.Outage k life m e → d.next t₀ + k ≤ m → d.Shows u t₀ C →
+  ∀ m e u t₀ C, o.Outage k life m e → d.next t₀ + k ≤ m + 1 → d.Shows u t₀ C →
     (∀ v t, e < d.slot t → o.GoodFrom e (d.slot t) → d.reads v t → d.Shows v t C) ∧
-      ∀ v, (∀ i, m ≤ i + k → i ≤ m → v ∈ o.awake i) → ∀ t, m < d.slot t → d.slot t ≤ e →
+      ∀ v, (∀ i, m < i + k → i ≤ m → v ∈ o.awake i) → ∀ t, m < d.slot t → d.slot t ≤ e →
         d.next t ≤ e + 1 → ∀ D, d.Shows v t D → OneChain C D
 
 end Display

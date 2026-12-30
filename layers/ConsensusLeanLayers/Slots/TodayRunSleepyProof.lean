@@ -10,6 +10,7 @@ import ConsensusLeanLayers.Slots.TodayProof
 import ConsensusLeanLayers.Slots.TodayRunBacked
 import ConsensusLeanLayers.Slots.TodayRunBlocks
 import ConsensusLeanLayers.Slots.TodayRunEngine
+import ConsensusLeanLayers.Slots.TodayRunFew
 import ConsensusLeanLayers.Slots.TodayRunGood
 import ConsensusLeanLayers.Slots.TodayRunHealthySlots
 import ConsensusLeanLayers.Slots.TodayRunVote
@@ -25,7 +26,7 @@ public section
   that everybody votes for in this slot, if the slots before it were good. So a sleepy run is `Sure`
   from slot 0 on, and `TodayRunReadSafe` makes this `ReadySafe` and `TxLive`.
 * **Through an outage** (`persists_off`), what a user is shown at time `T` everybody voted for
-  in a slot `j₀` at least `k + 1` slots before the last slot `m` whose votes arrived. So it survives
+  in a slot `j₀` at least `k` slots before the last slot `m` whose votes arrived. So it survives
   (`TodayCalls.outage_reads`), and from the count of the first good slot `e` on every user sees it.
 
 What is used of today's conditions on all validators is only that the faulty are never a quorum
@@ -306,6 +307,48 @@ theorem outage_slots {k : Nat} (hk : 2 ≤ k) {b₀ b₁ : Time} (h0 : time E 2 
   · rw [max_eq_right h]
     exact (time_le (by omega)).trans (h9 U hU2.le)
 
+/-- **What today's outage condition gives.** A user who read something before the outage did so
+at least `4 k + 2` delays before it. In the world whose catch-up `c` and look-back `η` end 2 delays
+into a slot, the committees are counted in time, and `c` reaches back over `2 k` slots. This is the
+only place where the size of the certified wait and look-back matters. -/
+theorem outage_world {T b₀ b₁ : Time}
+    (h : Outage (goldilocksSleepyAdvert S) rho T b₀ b₁) :
+    T + ((4 * S.k + 2 : Nat) : Time) * E.ΔAC ≤ b₀ ∧ ∃ c η : Time,
+      delays rho (goldilocksSleepyAdvert S).params.catchUp ≤ c ∧ 2 * E.ΔAC ≤ η ∧
+        ((4 * (S.k + S.k) - 2 : Nat) : Time) * E.ΔAC ≤ c + 1 ∧
+          (today S rho c (4 * E.ΔAC) η).Counts (1 / 2) 0 := by
+  have hΔ := E.ΔAC_pos
+  have hk := S.two_le_k
+  have mono : ∀ {p q : Nat}, p ≤ q → (p : Time) * E.ΔAC ≤ (q : Time) * E.ΔAC := fun h =>
+    Int.mul_le_mul_of_nonneg_right (by exact_mod_cast h) hΔ.le
+  obtain ⟨⟨-, hT, -, -⟩, -, -, hK⟩ := h
+  change T + ((4 * S.k + 6 : Nat) : Time) * E.ΔAC ≤ b₀ at hT
+  let η := delays rho (goldilocksSleepyAdvert S).params.η
+  let c := max (delays rho (goldilocksSleepyAdvert S).params.catchUp) (η - 1)
+  have hη : ((8 * S.k - 3 : Nat) : Time) * E.ΔAC ≤ η := mono (q := 8 * S.k + 6) (by omega)
+  have h1 : E.ΔAC ≤ η := by
+    refine le_trans ?_ hη
+    simpa using mono (p := 1) (q := 8 * S.k - 3) (by omega)
+  have hK : ∀ δ, 0 ≤ δ → δ ≤ η → rho.point.SleepyIn
+      (fun t => Today.watched S rho (max 0 (t - δ))) (1 / 2) η c (5 * E.ΔAC) 0 rho.horizon := by
+    have := hK
+    rw [watched_eq] at this
+    exact this
+  refine ⟨by linarith [mono (p := 4 * S.k + 2) (q := 4 * S.k + 6) (by omega)],
+    c + E.ΔAC, η + E.ΔAC, ?_, by linarith, ?_, World.counts_early ?_ ?_⟩
+  · linarith [le_max_left (delays rho (goldilocksSleepyAdvert S).params.catchUp) (η - 1)]
+  · rw [show 4 * (S.k + S.k) - 2 = 8 * S.k - 3 + 1 by omega, Nat.cast_add_one, add_one_mul]
+    linarith [le_max_right (delays rho (goldilocksSleepyAdvert S).params.catchUp) (η - 1)]
+  · change E.ΔAC < η + E.ΔAC
+    linarith
+  · change rho.point.SleepyIn (Today.watched S rho) (1 / 2) (η + E.ΔAC - E.ΔAC)
+      (c + E.ΔAC - E.ΔAC) (4 * E.ΔAC + E.ΔAC) 0 rho.horizon
+    rw [add_sub_cancel_right, add_sub_cancel_right, show 4 * E.ΔAC + E.ΔAC = 5 * E.ΔAC by ring]
+    intro t t1 t2
+    have := hK 0 le_rfl (by linarith) t t1 t2
+    dsimp only at this
+    rwa [sub_zero, max_eq_right t1] at this
+
 /-- **What a ready user read before an outage stays.** -/
 theorem persists_off {T b₀ b₁ : Time} (hc : Faithful S rho) (hF : ∀ hn, NoneAlone S rho hn)
     (h : Outage (goldilocksSleepyAdvert S) rho T b₀ b₁) :
@@ -315,14 +358,14 @@ theorem persists_off {T b₀ b₁ : Time} (hc : Faithful S rho) (hF : ∀ hn, No
   have hn : 1 ≤ Fintype.card V := Fintype.card_pos_iff.2 ⟨v⟩
   have hΔ := E.ΔAC_pos
   have hk := S.two_le_k
-  obtain ⟨⟨h0, hT, h01, hb⟩, hnet, -, hK⟩ := h
-  change T + ((4 * S.k + 6 : Nat) : Time) * E.ΔAC ≤ b₀ at hT
+  obtain ⟨hT, c, η, hcc, hη2, long, counts⟩ := outage_world h
+  obtain ⟨⟨h0, -, h01, hb⟩, hnet, -, -⟩ := h
   change b₁ + ((9 : Nat) : Time) * E.ΔAC ≤ t at ht
   change t ≤ rho.horizon at hz
   push_cast at ht
   -- what the user is shown at time `T`
   have hTt : T ≤ t := by
-    have := Int.mul_nonneg (Int.natCast_nonneg (4 * S.k + 6)) hΔ.le
+    have := Int.mul_nonneg (Int.natCast_nonneg (4 * S.k + 2)) hΔ.le
     linarith
   have hcu : 0 ≤ delays rho (goldilocksSleepyAdvert S).params.catchUp :=
     Int.mul_nonneg (Int.natCast_nonneg _) hΔ.le
@@ -332,29 +375,23 @@ theorem persists_off {T b₀ b₁ : Time} (hc : Faithful S rho) (hF : ∀ hn, No
     fun hf => hv.1 (rho.point.faultyAt_mono (cutTime_endCut_le S rho h0) hf)
   have hht : rho.point.HonestAt w (rho.cutTime ((Consensus.reads rho).endCut t)) :=
     fun hf => hw.1 (rho.point.faultyAt_mono (cutTime_endCut_le S rho (h0.trans hTt)) hf)
-  let η := delays rho (goldilocksSleepyAdvert S).params.η
-  let c := max (delays rho (goldilocksSleepyAdvert S).params.catchUp) (η - 1)
-  have hη : η = ((8 * S.k + 6 : Nat) : Time) * E.ΔAC := rfl
-  have hη2 : 22 * E.ΔAC ≤ η := by
-    rw [hη]
-    exact Int.mul_le_mul_of_nonneg_right (by exact_mod_cast (by omega : 22 ≤ 8 * S.k + 6)) hΔ.le
-  obtain ⟨o, H⟩ := based (hn := hn) (c := c) (W := 5 * E.ΔAC) (η := η) hc (hF hn)
-    (by linarith) (.inr (by linarith))
+  obtain ⟨o, H⟩ := based (hn := hn) (c := c) (W := 4 * E.ΔAC) (η := η) hc (hF hn)
+    le_rfl (.inr hη2)
   refine read_mono (hn := hn) hc hIT hIt hhT hht ?_
   rcases lt_or_ge T (time E 4) with h4 | h4
   · rw [show (⟨(outputAt S rho hn v ((Consensus.reads rho).endCut T)).root⟩ : Name S rho hn) = ⊥
       from Name.ext (early_root hc hIT hhT ((cutTime_endCut_le S rho h0).trans_lt h4))]
     exact bot_le
   rw [outputAt_end hc h0 hcu (hTt.trans hz) hv, outputAt_end hc (h0.trans hTt) hcu hz hw]
-  obtain ⟨h1, h2, h3⟩ := owed (c := c) (W := 5 * E.ΔAC) (η := η) hc (by linarith)
-    ((by linarith [catch_up (rho := rho)] : _ ≤ _).trans (le_max_left _ _))
+  obtain ⟨h1, h2, h3⟩ := owed (c := c) (W := 4 * E.ΔAC) (η := η) hc (by linarith)
+    (by linarith [catch_up (rho := rho)])
   -- the steps in which the two users ask
   obtain ⟨T₀, hT₀⟩ := exists_within (E := E) h0
   have h5 := time_lt (h4.trans_lt hT₀.2)
   obtain ⟨T₀, rfl⟩ : ∃ q, T₀ = q + 1 := ⟨T₀ - 1, by omega⟩
-  obtain ⟨i₀, R₀⟩ := asks_end (hn := hn) hc c (5 * E.ΔAC) η (by omega)
+  obtain ⟨i₀, R₀⟩ := asks_end (hn := hn) hc c (4 * E.ΔAC) η (by omega)
     (time_step (E := E) T₀ ▸ hT₀.1) hT₀.2 hv catch_up (hTt.trans hz)
-  have hb₀ : time E (T₀ + (4 * S.k + 6)) ≤ b₀ := by
+  have hb₀ : time E (T₀ + (4 * S.k + 2)) ≤ b₀ := by
     refine le_trans ?_ hT
     have := time_step (E := E) T₀ ▸ hT₀.1
     unfold time at this ⊢
@@ -366,48 +403,36 @@ theorem persists_off {T b₀ b₁ : Time} (hc : Faithful S rho) (hF : ∀ hn, No
   have h7 := time_lt ((e2.trans ht).trans_lt hT₁.2)
   obtain ⟨T₁, rfl⟩ : ∃ q, T₁ = q + 1 := ⟨T₁ - 1, by omega⟩
   have hT₁' : time E T₁ ≤ t := time_step (E := E) T₁ ▸ hT₁.1
-  obtain ⟨i₁, R₁⟩ := asks_end (hn := hn) hc c (5 * E.ΔAC) η (by omega) hT₁' hT₁.2 hw catch_up hz
+  obtain ⟨i₁, R₁⟩ := asks_end (hn := hn) hc c (4 * E.ΔAC) η (by omega) hT₁' hT₁.2 hw catch_up hz
   generalize hj₀ : (T₀ - 2) / 4 = j₀ at R₀
   generalize hj₁ : (T₁ - 2) / 4 = j at R₁
   have reach : ∀ q ≤ T₁, time E q ≤ rho.horizon := fun q hq => ((time_le hq).trans hT₁').trans hz
   -- the outage of the network is one of the chain
   have hη0 : 0 < η := by linarith
-  have committee : ∀ δ, 0 ≤ δ → δ ≤ η → rho.point.SleepyIn
-      (fun t => Today.watched S rho (max 0 (t - δ))) (1 / 2) η c (5 * E.ΔAC) 0 rho.horizon := by
-    have := hK
-    rw [watched_eq] at this
-    exact this
-  have hsome := fun s => Finset.card_pos.1 (someone (hn := hn) hc c (5 * E.ΔAC) η s)
-  obtain ⟨O, -⟩ := World.outageMapped (w := today S rho c (5 * E.ΔAC) η) S.k S.k (1 / 2) b₀ b₁
-    le_rfl hη0 (by change 0 ≤ 5 * E.ΔAC; linarith) h1 h2 h3 hnet committee (fun s _ => hsome s) (by
-      refine le_trans ?_ (le_max_right _ _)
-      have : ((4 * (S.k + S.k) + 2 : Nat) : Time) * E.ΔAC + 1 ≤ η := by
-        have : ((4 * (S.k + S.k) + 2 : Nat) : Time) * E.ΔAC + E.ΔAC ≤ η := by
-          rw [hη, ← add_one_mul]
-          exact Int.mul_le_mul_of_nonneg_right (by push_cast; linarith) hΔ.le
-        linarith [Int.add_one_le_iff.2 hΔ]
-      change ((4 * (S.k + S.k) + 2 : Nat) : Time) * E.ΔAC ≤ η - 1
-      linarith) m e hk hme hek m1 e1
-  have good : ∀ i < j, i < m ∨ e ≤ i → (run S rho hn c (5 * E.ΔAC) η).outcome.good i :=
-    fun i hi h => (goodRead c (5 * E.ΔAC) η hc i (reach _ (by omega))).2.2
+  have hsome := fun s => Finset.card_pos.1 (someone (hn := hn) hc c (4 * E.ΔAC) η s)
+  obtain ⟨O, -⟩ := World.outageMapped (w := today S rho c (4 * E.ΔAC) η) S.k S.k (1 / 2) b₀ b₁
+    le_rfl hη0 (by change 0 ≤ 4 * E.ΔAC; linarith) h1 h2 h3 hnet counts
+      (fun _ _ => watched_same) (fun s _ => hsome s) long m e hk hme hek m1 e1
+  have good : ∀ i < j, i < m ∨ e ≤ i → (run S rho hn c (4 * E.ΔAC) η).outcome.good i :=
+    fun i hi h => (goodRead c (4 * E.ΔAC) η hc i (reach _ (by omega))).2.2
       (h.elim (fun h => O.before i h (reach _ (by omega)))
         fun h => O.after i h (reach _ (by omega)))
-  have O' : (run S rho hn c (5 * E.ΔAC) η).outcome.Outage S.k S.k m e :=
+  have O' : (run S rho hn c (4 * E.ΔAC) η).outcome.Outage S.k S.k m e :=
     { before := fun i hi => good i (by omega) (.inl hi)
-      last := (goodRead c (5 * E.ΔAC) η hc m (reach _ (by omega))).2.1
+      last := (goodRead c (4 * E.ΔAC) η hc m (reach _ (by omega))).2.1
         (O.last (reach _ (by omega)))
       short := O.short
       binds := O.binds
-      stayed := fun s h8 h9 x hx i h10 h11 h12 =>
-        ((goodRead c (5 * E.ΔAC) η hc i (reach _ (by omega))).1 6 le_rfl (reach _ (by omega))).ge
-          (O.stayed s h8 h9 (reach _ (by omega)) x hx i h10 h11 h12) }
+      stayed := fun s h8 h9 x hx i h10 h11 =>
+        ((goodRead c (4 * E.ΔAC) η hc i (reach _ (by omega))).1 6 le_rfl (reach _ (by omega))).ge
+          (O.stayed s h8 h9 (reach _ (by omega)) x hx i h10 h11) }
   obtain ⟨_, hq⟩ := H.backed
   -- everybody votes for what the first user is shown, before the outage and after it
   have hC := H.shown R₀ fun i hi => good i (by omega) (.inl (by omega))
   obtain ⟨Z, hZ⟩ := exists_within (E := E) hc.valid.horizon_nonneg
   have h8 := time_lt ((reach _ le_rfl).trans_lt hZ.2)
   have few : ∀ s ≤ (Z - 3) / 4, _ := fun s hs => (World.outnumbered
-    (fun _ => World.ready_subset h1) le_rfl hη0 committee (s := s)
+    (fun _ => World.duty_votes h1) le_rfl hη0 counts (fun _ _ => watched_same) (s := s)
     ((time_le (E := E) (by omega : 4 * s + 2 ≤ Z - 1)).trans (by
       have := hZ.1
       rwa [show Z = Z - 1 + 1 by omega, time_step] at this)) (hsome s)).2
@@ -417,16 +442,16 @@ theorem persists_off {T b₀ b₁ : Time} (hc : Faithful S rho) (hF : ∀ hn, No
         (fun s hs => by
           have := few s hs
           rwa [← Set.ncard_coe_finset, ← Set.ncard_coe_finset] at this)
-        (fun s => (someone (hn := hn) hc c (5 * E.ΔAC) η s).trans_eq (Set.ncard_coe_finset _).symm)
-          O' (by change j₀ + S.k + 1 ≤ m; omega) hC h9 (by omega) (by omega)
+        (fun s => (someone (hn := hn) hc c (4 * E.ΔAC) η s).trans_eq (Set.ncard_coe_finset _).symm)
+          O' (by change j₀ + S.k ≤ m; omega) hC h9 (by omega) (by omega)
             fun i h11 h12 => good i (by omega) (.inr h11)
-  have onTime : (run S rho hn c (5 * E.ΔAC) η).outcome.onTime j := by
+  have onTime : (run S rho hn c (4 * E.ΔAC) η).outcome.onTime j := by
     have hz' : time E (4 * j + 2) ≤ rho.horizon := reach _ (by omega)
-    refine onTimeRead hc hz' (World.onTime_of_prompt (w := today S rho c (5 * E.ΔAC) η) h1 h2 h3
-      (by change 0 ≤ 5 * E.ΔAC; linarith) (World.prompt_of_psync hnet.2)
+    refine onTimeRead hc hz' (World.onTime_of_prompt (w := today S rho c (4 * E.ΔAC) η) h1 h2 h3
+      (by change 0 ≤ 4 * E.ΔAC; linarith) (World.prompt_of_psync hnet.2)
       (e1.trans (time_le (by omega))) ((Int.sub_lt_self _ one_pos).le.trans hz') hz'
-        (World.outnumbered (fun _ => World.ready_subset h1) le_rfl hη0 committee hz'
-          (hsome j)).1)
+        (World.outnumbered (fun _ => World.duty_votes h1) le_rfl hη0 counts
+          (fun _ _ => watched_same) hz' (hsome j)).1)
   obtain ⟨a1, a2⟩ := after (by omega) le_rfl
   have a3 := (after (q := j - 1) (by omega) (by omega)).2
     (good _ (by omega) (.inr (by omega))).toOnTime

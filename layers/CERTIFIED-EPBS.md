@@ -80,7 +80,7 @@ transaction, as in the certified statement.
 | arming lag before an outage | `4 k + 6` | same |
 | look-back of an outage | `8 k + 6` | same |
 | catch-up | certified number `C` | same; the proofs hold for every `C` from 12 to 19 |
-| look-ahead for committees | 5 | same; the proof needs 4 |
+| look-ahead for committees | 5 | same; the proof needs 5 in an outage, 4 otherwise |
 
 ## The healthy situation
 

@@ -32,10 +32,10 @@ namespace World
 /-- **What the nodes owe**: what honest nodes send and when, what they admit, and that none of it
 is slow. -/
 structure Sends : Prop where
-  /-- A member that is ready 2 delays into a slot that the run reaches has sent its vote 1 delay
-  into the slot, and has taken the block that it votes for when it sends it. Today it may send it
-  earlier, once it has the slot's block. -/
-  casts : ∀ s, w.time s 2 ≤ w.point.horizon → ∀ x ∈ w.ready s,
+  /-- A member on duty in a slot that the run reaches has sent its vote 1 delay into the slot, and
+  has taken the block that it votes for when it sends it. Today it may send it earlier, once it has
+  the slot's block. -/
+  casts : ∀ s, w.time s 2 ≤ w.point.horizon → ∀ x ∈ w.onDuty s,
     ∃ m t, w.carries m s x (w.vote s x) ∧ t ≤ w.time s 1 ∧ w.log.sent x m t ∧
       w.vote s x ∈ w.taken x t
   /-- A vote that reaches a node between the start of its slot and the count is admitted, if the
@@ -150,35 +150,44 @@ def OnParent : Prop :=
     ∀ b, w.brings x.2 b → b ∈ w.taken v (w.time s 1 - 1)
 
 /-- **An outage of the chain**, as far as the run reaches (`Chain.Outcome.Outage`): the slots
-before `m` and from `e` on are good, slot `m` is on time, and whoever votes from `m + 1` to `e` was
-awake in the `k + 1` slots up to `m`. A voter need not have counted the slot right before its
-vote. -/
+before `m` and from `e` on are good, slot `m` is on time, and whoever votes from `m + 2` to `e` was
+awake in the `k` slots up to `m`. The voters of slot `m + 1` have the votes of slot `m`, so nothing
+is asked of them. -/
 structure Outage (k life m e : Nat) : Prop where
   before : ∀ i < m, w.time i 2 ≤ w.point.horizon → w.Good i
   last : w.time m 2 ≤ w.point.horizon → w.OnTime m
   after : ∀ i, e ≤ i → w.time i 2 ≤ w.point.horizon → w.Good i
   short : m < e ∧ e ≤ m + life
   binds : 2 ≤ life
-  stayed : ∀ s, m < s → s ≤ e → w.time s 2 ≤ w.point.horizon → ∀ v ∈ w.voters s,
-    ∀ i, m ≤ i + k → i ≤ m → i + 1 < s → v ∈ w.awake i
+  stayed : ∀ s, m + 1 < s → s ≤ e → w.time s 2 ≤ w.point.horizon → ∀ v ∈ w.voters s,
+    ∀ i, m < i + k → i ≤ m → v ∈ w.awake i
 
 /-- **The others are fewer than half of the committee**, in every slot that the run reaches. Locks
 that are written fast or given up need it, also during an outage. -/
 def FewOthers : Prop :=
   ∀ s, w.time s 2 ≤ w.point.horizon → 2 * (w.others s).card < (w.committee s).card
 
+/-- **The committees are counted in time**: from `a` on, the ready members of a committee outnumber
+those that count against them by today's condition, counted at some moment from the slot's votes to
+1 delay later. The world's times end 2 delays into the slot, so a count that comes `σ` earlier looks
+back and ahead from there: `σ` less far back, and `σ` further ahead. Without a look-back only the
+later moment is allowed. -/
+def Counts (θ : ℚ) (a : Time) : Prop :=
+  ∃ σ, 0 ≤ σ ∧ σ ≤ w.point.env.ΔAC ∧ (σ = 0 ∨ σ < w.back) ∧
+    w.point.SleepyIn w.watched θ (w.back - σ) (w.catchUp - σ) (w.ahead + σ) a w.point.horizon
+
 /-- **An outage of the network is an outage of the chain.** Slot `m` is the last whose
 votes have arrived before `b₀`, and slot `e` the first whose votes are cast after `b₁`. Whoever
-votes from `m + 1` to `e` was awake in the `k + 1` slots up to `m`, because the catch-up of the
+votes from `m + 2` to `e` was awake in the `k` slots up to `m`, because the catch-up of the
 outage is that long. The others are fewer than half of the committee throughout, since with a
 look-back they include every member that was awake within it and does not vote. -/
 def OutageMapped (k life : Nat) : Prop :=
   ∀ (θ : ℚ) (b₀ b₁ : Time), 1 / 2 ≤ θ → 0 < w.back → 0 ≤ w.ahead →
     w.Sends → w.Unforged → w.Voting → w.log.OutageNet w.point b₀ b₁ →
-    (∀ δ, 0 ≤ δ → δ ≤ w.back → w.point.SleepyIn (fun t => w.watched (max 0 (t - δ))) θ
-      w.back w.catchUp w.ahead 0 w.point.horizon) →
+    w.Counts θ 0 →
+    (∀ s t, w.time s 0 ≤ t → t ≤ w.time s 2 → w.watched t = w.committee s) →
     (∀ s, w.time s 2 ≤ w.point.horizon → (w.committee s).Nonempty) →
-    ((4 * (k + life) + 2 : Nat) : Time) * w.point.env.ΔAC ≤ w.catchUp →
+    ((4 * (k + life) - 2 : Nat) : Time) * w.point.env.ΔAC ≤ w.catchUp + 1 →
     ∀ m e, 2 ≤ life → m < e → e ≤ m + life → w.time m 2 ≤ b₀ → b₁ ≤ w.time e 1 →
       w.Outage k life m e ∧ w.FewOthers
 

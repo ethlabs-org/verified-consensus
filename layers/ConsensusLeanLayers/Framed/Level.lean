@@ -58,7 +58,7 @@ structure Tied (f : Record V B) (justified : B → Option (Nat × B)) (K : V →
 outage of fewer than `k` slots, and after it as long as the slots are good. -/
 def FinalStays (f : Record V B) (P : Parts V B) (r : Run V B) (k : Nat)
     (o : Outcome V B := r.outcome P) : Prop :=
-  ∀ m e v s C, o.Outage k k m e → s + k + 1 ≤ m → o.confirms v s C →
+  ∀ m e v s C, o.Outage k k m e → s + k ≤ m → o.confirms v s C →
     ∀ n, o.GoodFrom e n → ∀ u, ∀ t ≤ 4 * n + 10, ∀ b ∈ r.has u t, ∀ p,
       f.final b = some p → OneChain C p.2
 

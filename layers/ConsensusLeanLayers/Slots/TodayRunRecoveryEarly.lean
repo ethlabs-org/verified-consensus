@@ -2,6 +2,7 @@ module
 public import ConsensusLeanLayers.Slots.TodayRunShownEarly
 public import ConsensusLeanLayers.Slots.TodayRunShownProof
 import ConsensusLeanLayers.Optimistic.NodesRecoveryProof
+import ConsensusLeanLayers.Slots.MapProof
 import ConsensusLeanLayers.Slots.TodayRunAssumed
 import ConsensusLeanLayers.Slots.TodayRunBacked
 import ConsensusLeanLayers.Slots.TodayRunBlocks
@@ -65,7 +66,7 @@ theorem fresh {A : HealthyAssumptions S} {X : (healthyAdvert A).Idx} {gst W till
   refine ⟨o, H, a, hin, hc, textValid hc, trim_follows hf, trim_assumed (assumed hc hW),
     ⟨_, trim_backed hB⟩, fun s hs' => ?_, sole hc hQ,
     trim_renewed hren fun s v hv i h3 h4 => good i h3 ?_, hs, good⟩
-  · refine few_reached hc hW (.inl le_rfl) (half h.service) (fun s => ?_) s
+  · refine few_reached hc hW (.inl le_rfl) (World.counts_late (half h.service)) (fun s => ?_) s
       (h.ready.trans (time_le (Nat.mul_le_mul_left 4 hs')))
     rw [← committee_size (hn := hn) _ _ _ hc s]
     exact committee_pos

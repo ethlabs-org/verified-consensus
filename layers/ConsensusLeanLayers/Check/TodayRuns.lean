@@ -976,7 +976,8 @@ theorem allAct : AllAct := by
     rwa [show min (T.ix s + 1) T.N = T.ix (s + 1) by change min (min s 8 + 1) 8 = min (s + 1) 8; omega] at this
   refine ⟨N4, First.Blk, inferInstance, inferInstance, inferInstance, 2, 2, com, T.rank, T.run, T.record, T.justified, T.K, {v | v ≠ 0},
     runs c, fun _ => Set.toFinite _, few, First.offend, ?_, ⟨1, 16, .b, (by decide +kernel : T.chains 8 1 .b = true), 2, .a, by decide, by decide +kernel⟩, ?_, ?_, ?_, ?_⟩
-  · refine ⟨4, 6, 0, ⟨fun i hi => good i (by omega), (good 4 (by omega)).toOnTime, by omega, le_rfl, fun _ _ _ v hv _ _ _ _ => hv⟩, fun i hi => good i (by omega), by omega,
+  · refine ⟨4, 6, 0, ⟨fun i hi => good i (by omega), (good 4 (by omega)).toOnTime, by omega, le_rfl,
+      fun _ _ _ v hv _ _ _ => hv⟩, fun i hi => good i (by omega), by omega,
       1, ⟨.a, .g, full (T.V 1 0) 4⟩, ⟨?_, ?_⟩, 1, (by decide : (1 : N4) ≠ 0), by decide, ?_⟩
     · ext x
       constructor

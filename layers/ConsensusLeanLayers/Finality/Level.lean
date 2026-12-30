@@ -30,7 +30,7 @@ def Agrees (k : Nat) : Prop := ∀ (r : Run V B) (f : Record V B) (honest : Set 
   (n : Nat), r.Follows (Paper.inCore V B k) → f.Rules (twoThirds V B) →
     f.FromLocks (fun v s => {X ∈ r.locks (Paper.inCore V B k) v s | s ≤ n + 1}) honest →
       3 * honestᶜ.ncard < 2 * Nat.card V →
-        ∀ m e v s C, (r.outcome (Paper.inCore V B k)).Outage k k m e → s + k + 1 ≤ m →
+        ∀ m e v s C, (r.outcome (Paper.inCore V B k)).Outage k k m e → s + k ≤ m →
           r.Confirms (Paper.inCore V B k) v s C →
             (r.outcome (Paper.inCore V B k)).GoodFrom e n → f.StaysWith C
 

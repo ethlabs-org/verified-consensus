@@ -15,9 +15,10 @@ the blocks that a node has taken and those that it still takes.
 
 Slot `s` starts at time `4·Δ·s`. Votes are cast 1 delay into the slot or earlier, and it is counted
 6 delays into it, which is 2 delays into the next. Who votes in a slot is read off the messages:
-the committee members that have sent their vote 1 delay into it. Today's conditions count the
-members that are ready 2 delays into the slot. All of them vote (`Sends.casts`), so there are at
-least as many voters. A voter may fall asleep right after its vote, so what a slot gives is said of
+the committee members that have sent their vote 1 delay into it. Whoever is on duty then votes
+(`Sends.casts`): it is honest and has been awake for long enough. Today's conditions count the
+members that are ready, 1 or 2 delays into the slot. They are on duty, so there are at least as
+many voters. A voter may fall asleep right after its vote, so what a slot gives is said of
 the nodes that are awake for long enough (`up`), as in the chain.
 
 `Map` states what today's situations give in these words, and what the nodes owe for it. -/
@@ -71,9 +72,26 @@ def committee (s : Nat) : Finset V := w.watched (w.time s 2)
 /-- The world as the slot counts it: who turns faulty within the look-ahead is faulty already. -/
 def view (s : Nat) : EnvPoint V := w.point.retain (w.point.lookAhead w.ahead (w.time s 2))
 
-/-- The members that are ready 2 delays into the slot. Today's conditions count them. -/
+/-- The members that are ready 2 delays into the slot. -/
 noncomputable def ready (s : Nat) : Finset V :=
   (w.view s).readyAt w.catchUp (w.time s 2) ∩ w.committee s
+
+open Classical in
+/-- **The members on duty** in a slot: they are honest, and they have been awake for the catch-up
+until the slot's votes are cast, 1 delay into it. What they do later does not matter: they may
+fall asleep right after the vote. -/
+noncomputable def onDuty (s : Nat) : Finset V :=
+  (w.committee s).filter fun x => (w.view s).HonestAt x (w.time s 2) ∧
+    w.point.AwakeOnClosed x (max 0 (w.time s 2 - w.catchUp - 1)) (w.time s 1)
+
+omit [Fintype V] [DecidableEq V] in
+open Classical in
+/-- Who is on duty. -/
+theorem mem_onDuty {s : Nat} {x : V} : x ∈ w.onDuty s ↔
+    x ∈ w.committee s ∧ (w.view s).HonestAt x (w.time s 2) ∧
+      w.point.AwakeOnClosed x (max 0 (w.time s 2 - w.catchUp - 1)) (w.time s 1) := by
+  unfold onDuty
+  exact Finset.mem_filter
 
 /-- Validator `x` sends its vote of slot `s` at time `t`. -/
 def Votes (s : Nat) (x : V) (t : Time) : Prop :=
@@ -98,11 +116,11 @@ theorem mem_voters {s : Nat} {x : V} : x ∈ w.voters s ↔
   exact Finset.mem_filter
 
 /-- **The others**: the faulty members, and with a look-back also the members that were awake
-within it and are no voters. -/
+within it, up to the slot's votes, and are no voters. -/
 noncomputable def others (s : Nat) : Finset V :=
   if w.back ≤ 0 then (w.view s).faultyAt (w.time s 2) ∩ w.committee s
   else (((w.view s).readyAt w.catchUp (w.time s 2) ∪
-    (w.view s).awakeIn (max 0 (w.time s 2 - w.back)) (w.time s 2) ∪
+    (w.view s).awakeIn (max 0 (w.time s 2 - w.back)) (w.time s 1) ∪
     (w.view s).faultyAt (w.time s 2)) ∩ w.committee s) \ w.voters s
 
 /-- `up s d`: the nodes that are honest `d` delays into slot `s` and awake from its start until

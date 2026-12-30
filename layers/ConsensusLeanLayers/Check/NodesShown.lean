@@ -318,9 +318,10 @@ variable {enough : B → Set V → Prop} (D : Sure r k 0 0) {head : V → Moment
 include D runs
 
 /-- **What a node confirmed or saw early enough before an outage**: where it was solid. -/
-theorem solid_before {m : Nat} (st : ∀ i < m, (Oc r).Settled k 0 i) {u t₀ i₀ C} (h1 : t₀ / 4 + 1 + k ≤ m) (h2 : C ≤ kept r u t₀ i₀) :
+theorem solid_before {m : Nat} (st : ∀ i < m, (Oc r).Settled k 0 i) {u t₀ i₀ C} (h1 : t₀ / 4 + k ≤ m) (h2 : C ≤ kept r u t₀ i₀) :
     ∃ s₀ ≤ t₀ / 4, Car r s₀ C ∨ r.paper.Found s₀ C := by
   have hj : slotAt t₀ ≤ t₀ / 4 := by unfold slotAt; omega
+  have hk := D.two.1
   have hs := st (slotAt t₀) (by omega)
   have ht : t₀ ≤ 4 * slotAt t₀ + 5 := by unfold slotAt; omega
   rcases D.source_of hs ht h2 fun _ i hi _ => st i (by omega) with h3 | h3 | ⟨t₁, i₁, w, hw, h4, h5, h3⟩
@@ -329,14 +330,14 @@ theorem solid_before {m : Nat} (st : ∀ i < m, (Oc r).Settled k 0 i) {u t₀ i�
   · exact ⟨t₁ / 4, by omega, Or.inl (Or.inr (quickly_down h3 (quick D hw)))⟩
 
 /-- **What a reader showed early enough before an outage, every reader shows** once a good slot after it was counted. -/
-theorem after_outage (hx : x.Valid enough) {m e : Nat} (O : (Oc r).Outage k k m e) {u t₀ i₀ C} (h1 : t₀ / 4 + 1 + k ≤ m) (h2 : C ≤ kept r u t₀ i₀) {v t i j H} (h5 : e < j)
+theorem after_outage (hx : x.Valid enough) {m e : Nat} (O : (Oc r).Outage k k m e) {u t₀ i₀ C} (h1 : t₀ / 4 + k ≤ m) (h2 : C ≤ kept r u t₀ i₀) {v t i j H} (h5 : e < j)
     (good : ∀ i, e ≤ i → i ≤ j → (Oc r).good i) (h7 : Reader r v t i j) (lead : Leads r v t i j H) : C ≤ kept r v t i ∧ C ≤ H := by
   have G := D.rounds.given
   have ht := G.chain.tree
   have short := O.short
   have settled : ∀ i < m, (Oc r).Settled k 0 i := fun i hi => ⟨fun j _ b => O.before j (by omega), Nat.zero_le i, Or.inl rfl⟩
   obtain ⟨s₀, hs, hC⟩ := D.solid_before runs settled h1 h2
-  obtain ⟨all, thr, armed⟩ := G.outage_solid O (by omega : s₀ + k + 1 ≤ m) hC
+  obtain ⟨all, thr, armed⟩ := G.outage_solid O (by omega : s₀ + k ≤ m) hC
   have k2 := D.two.1
   obtain ⟨p, rfl⟩ : ∃ p, j = p + 1 := ⟨j - 1, by omega⟩
   have Th := thr (p + 1 + 1) fun i a b => good i a (by omega)
@@ -371,10 +372,10 @@ theorem after_outage (hx : x.Valid enough) {m e : Nat} (O : (Oc r).Outage k k m 
   exact quick this
 
 /-- **In an outage all vote for what a reader showed early enough before it.** Slot `e` is the last that the outage reaches. -/
-theorem votes_in_outage {m e : Nat} (O : (Oc r).Outage k k m e) {u t₀ i₀ C} (h1 : t₀ / 4 + 1 + k ≤ m) (h2 : C ≤ kept r u t₀ i₀) : (Oc r).AllVoteFor e C := by
+theorem votes_in_outage {m e : Nat} (O : (Oc r).Outage k k m e) {u t₀ i₀ C} (h1 : t₀ / 4 + k ≤ m) (h2 : C ≤ kept r u t₀ i₀) : (Oc r).AllVoteFor e C := by
   have short := O.short
   obtain ⟨s₀, hs, hC⟩ := D.solid_before runs (fun i hi => ⟨fun j _ b => O.before j (by omega), Nat.zero_le i, Or.inl rfl⟩) h1 h2
-  exact (D.rounds.given.outage_solid O (by omega : s₀ + k + 1 ≤ m) hC).1 e (by omega) fun i a b => by omega
+  exact (D.rounds.given.outage_solid O (by omega : s₀ + k ≤ m) hC).1 e (by omega) fun i a b => by omega
 
 include hH in
 /-- **The output survives an outage.** -/
@@ -382,14 +383,16 @@ theorem survives (hx : x.Valid enough) : (display r head).Survives ((writes r).e
   intro m e u m₀ C O h1 h2
   have O : (Oc r).Outage k k m e := ⟨O.before, O.last, O.short, O.binds, by
     have := O.stayed
-    exact fun s h3 h4 v hv i h5 h6 h7 => Or.inl (this s h3 h4 v hv i h5 h6 h7)⟩
+    exact fun s h3 h4 v hv i h5 h6 => Or.inl (this s h3 h4 v hv i h5 h6)⟩
   have G := D.rounds.given
   have ht := G.chain.tree
   have short := O.short
   have settled : ∀ i < m, (Oc r).Settled k 0 i := fun i hi => ⟨fun j _ b => O.before j (by omega), Nat.zero_le i, Or.inl rfl⟩
-  have h1 : (ofLex m₀).1 / 4 + 1 + k ≤ m := h1
+  have h1 : (ofLex m₀).1 / 4 + k ≤ m := by
+    have h1 : (ofLex m₀).1 / 4 + 1 + k ≤ m + 1 := h1
+    omega
   obtain ⟨s₀, hs, hC⟩ := D.solid_before runs settled h1 h2.1
-  obtain ⟨all, thr, armed⟩ := G.outage_solid O (by omega : s₀ + k + 1 ≤ m) hC
+  obtain ⟨all, thr, armed⟩ := G.outage_solid O (by omega : s₀ + k ≤ m) hC
   have k2 := D.two.1
   constructor
   · -- after the first good slot
@@ -410,11 +413,7 @@ theorem survives (hx : x.Valid enough) : (display r head).Survives ((writes r).e
       have hP := (confirms_iff D.follows D.two.1 D.two.2 D.tree).1 h4
       rcases Nat.lt_or_ge i m with h8 | h8
       · exact D.rounds.kn_one (settled s₀ (by omega)) (settled i h8) (Or.inl hC) (Or.inl (D.count_known (settled i h8) h4))
-      · obtain ⟨qr, hq⟩ := uncontestedReads G.counts G.domain G.knows G.finite G.chain G.law
-        obtain ⟨⟨R, hR, hRR⟩, hv⟩ := hP
-        rcases armed v (fun i a b => Or.inl (ha i a b)) i h8 (by unfold slotAt at h6; omega) with low | ⟨X, hX, hCX⟩
-        · exact ht _ _ R ((low.trans (G.chain.climbs v _ _ (by omega))).trans (output_root qr hR)) hRR
-        · exact (hv X hX).elim (fun h1 => ht _ _ X hCX h1) fun h1 => Or.inl (hCX.trans h1)
+      · exact armed v (fun i a b => Or.inl (ha i a b)) i h8 (by unfold slotAt at h6; omega) _ hP
     · exact one_down ht (Th.quick (by omega) (quick D hw)) le_rfl (h3.trans h4.le)
 
 end Sure

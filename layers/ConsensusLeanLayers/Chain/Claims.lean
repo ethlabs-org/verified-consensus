@@ -74,27 +74,26 @@ def Live (life g : Nat) (progress : Nat → Prop := fun _ => True) : Prop :=
 
 /-- **An outage** that starts late in slot `m`, after its votes have arrived, and lasts until slot
 `e`. So the slots before `m` are good, slot `m` is on time, and fewer than `life` slots in between
-may be lost altogether. Whoever counts as a voter from slot `m + 1` to slot `e` was awake in the
-slots `m - k` to `m`, and so holds the locks. After its vote in slot `m + 1` it may fall asleep
-before it counts slot `m`. Other honest members that vote then count among
-`others`. A lock binds no vote in the slot after the one for which it was written, so locks help
-only if `life` is at least 2. -/
+may be lost altogether. Whoever counts as a voter from slot `m + 2` to slot `e` was awake in the `k`
+slots up to `m`, and so holds the locks. Other honest members that vote then count among `others`. A
+voter of slot `m + 1` needs no lock, since it has the votes of slot `m`. A lock binds no vote in the
+slot after the one for which it was written, so locks help only if `life` is at least 2. -/
 structure Outage (k life m e : Nat) : Prop where
   before : ∀ i < m, o.good i
   last : o.onTime m
   short : m < e ∧ e ≤ m + life
   binds : 2 ≤ life
-  stayed : ∀ s, m < s → s ≤ e → ∀ v ∈ o.voters s, ∀ i, m ≤ i + k → i ≤ m → i + 1 < s → v ∈ o.awake i
+  stayed : ∀ s, m + 1 < s → s ≤ e → ∀ v ∈ o.voters s, ∀ i, m < i + k → i ≤ m → v ∈ o.awake i
 
-/-- **The output survives an outage.** Let a node confirm `C` at least `k + 1` slots before it. Then
+/-- **The output survives an outage.** Let a node confirm `C` at least `k` slots before it. Then
 later voters vote for extensions of `C`, also during the outage, and after it as long as the slots
 from `e` on are good. In these slots every awake node confirms `C`. And from slot `m` until then, a
 node that was awake before the outage confirms nothing that conflicts with `C`. -/
 def Survives (k life : Nat) : Prop :=
-  ∀ m e v s C, o.Outage k life m e → s + k + 1 ≤ m → o.confirms v s C →
+  ∀ m e v s C, o.Outage k life m e → s + k ≤ m → o.confirms v s C →
     (∀ s' ≥ s, o.GoodFrom e s' → o.AllVoteFor (s' + 1) C) ∧
       (∀ s' ≥ e, o.GoodFrom e s' → ∀ w ∈ o.awake s', o.confirms w s' C) ∧
-      ∀ w, (∀ i, m ≤ i + k → i ≤ m → w ∈ o.awake i) → ∀ s', m ≤ s' → s' < e →
+      ∀ w, (∀ i, m < i + k → i ≤ m → w ∈ o.awake i) → ∀ s', m ≤ s' → s' < e →
         ∀ D, o.confirms w s' D → OneChain C D
 
 /-- **The guarantees of a voting chain.** All levels claim these, and a level only fills in its

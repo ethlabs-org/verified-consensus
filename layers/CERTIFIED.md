@@ -87,26 +87,28 @@ This is about `Sleepy` and `Outage`. `Healthy` has not been gone through in this
 - **The population condition counts only at the end of the run.** There it gives that more than a third of the
   validators are honest, which finality needs. At all other times, only the condition on committees is used.
 - **Its look-ahead is not used.**
-- **Of the committees during an outage, only the one of the current slot counts** (`World.outnumbered` with `δ = 0`).
+- **Of the committees during an outage, only the one of the current slot counts** (`outage_world`).
   The condition is also there for all committees within the look-back.
 - **No bound on offenders is needed**, for safety, for progress, or after an outage. Only that there is always a head
   needs one, and the certified guarantees do not speak of that.
 - **Transactions need to arrive on time only for liveness**, not for safety or for `persists`.
 - **Nothing about slow messages** is used. These two regimes do not promise it either.
 
-**Arithmetic by hand, not proved.** These numbers could be smaller for this proof:
+**These numbers could be smaller for this proof.** The first two are read off `outage_world`: the proofs use no more of the
+certified wait and look-back, with optimistic confirmation on or off. No theorem states the guarantee at the smaller
+numbers yet. The other two are arithmetic by hand:
 
 | Number | Certified | This proof needs |
 | --- | --- | --- |
-| look-back of an outage | `8 k + 6` | about `8 k + 3` |
-| arming lag | `4 k + 6` | `4 k + 4` |
-| look-ahead for committees | 5 | 4 |
+| look-back of an outage | `8 k + 6` | `8 k - 3` |
+| arming lag | `4 k + 6` | `4 k + 2` |
+| look-ahead for committees | 5 | 5 in an outage, 4 otherwise |
 | catch-up | `C` | 11 for readers, 6 for members, 4 for leaders |
 
 The outage length `4 k - 5` and the recovery time 9 have no slack in this proof.
 
-This section is about the proof with optimistic confirmation off. With it on, the proof also uses the condition on
-committees at the last moment of the run (`few_reached`), and it was not gone through for the numbers.
+The rest of this section is about the proof with optimistic confirmation off. With it on, the proof also uses the
+condition on committees at the last moment of the run (`few_reached`), and it was not gone through for the other numbers.
 
 That this proof does not use a premise does not show that the certified theorem holds without it. The final ledger grows
 only in a healthy run, and that proof does use the slow messages.

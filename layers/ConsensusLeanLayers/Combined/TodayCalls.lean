@@ -394,7 +394,7 @@ noncomputable def outcome : Outcome V B where
 
 /-- **Finality never leaves the confirmed chain**, on any chain that a node has, also through an
 outage, and after it as long as the slots are good. -/
-def FinalStays (k : Nat) : Prop := ∀ m e v s C, r.outcome.Outage k k m e → s + k + 1 ≤ m →
+def FinalStays (k : Nat) : Prop := ∀ m e v s C, r.outcome.Outage k k m e → s + k ≤ m →
   r.outcome.confirms v s C → ∀ n, r.outcome.GoodFrom e n → ∀ u, ∀ t ≤ 4 * n + 10,
     ∀ b ∈ (r.state u t).known.chains, ∀ p, P.text.record.final b = some p → OneChain C p.2
 

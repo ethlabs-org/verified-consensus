@@ -220,12 +220,12 @@ theorem watched_selected (hs : rho.StructuralValid) {s : Nat} {x : V}
     exact hy
 
 omit hn in
-/-- **`Sends.casts` today**: a member that is ready 2 delays into a slot that the run reaches has
-sent its vote 1 delay into the slot, and has the block that it votes for. -/
+/-- **`Sends.casts` today**: a member on duty in a slot that the run reaches has sent its vote
+1 delay into the slot, and has the block that it votes for. -/
 theorem today_casts (hv : rho.ExecutionValid) (hcoll : ¬ rho.HashCollision) (hW : 0 ≤ W)
     (hc6 : 6 * E.ΔAC ≤ c) (s : Nat)
     (hh : (today S rho c W η).time s 2 ≤ (today S rho c W η).point.horizon) (x : V)
-    (hx : x ∈ (today S rho c W η).ready s) :
+    (hx : x ∈ (today S rho c W η).onDuty s) :
     ∃ m t, (today S rho c W η).carries m s x ((today S rho c W η).vote s x) ∧
       t ≤ (today S rho c W η).time s 1 ∧ (today S rho c W η).log.sent x m t ∧
       (today S rho c W η).vote s x ∈ (today S rho c W η).taken x t := by
@@ -233,10 +233,7 @@ theorem today_casts (hv : rho.ExecutionValid) (hcoll : ¬ rho.HashCollision) (hW
   have hs := hv.toStructuralValid
   have hrun := simTraceAt_goldilocksRun S rho hn hv
   have hnc := noCollRun_simTraceAt S rho hn hs hcoll
-  obtain ⟨hready, hK⟩ := Finset.mem_inter.1 hx
-  have hr : ((today S rho c W η).view s).Ready (today S rho c W η).catchUp x
-      ((today S rho c W η).time s 2) := by
-    simpa [EnvPoint.readyAt] using hready
+  obtain ⟨hK, hhonest, hawake⟩ := (World.mem_onDuty _).1 hx
   have hΔe : (today S rho c W η).point.env.ΔAC = E.ΔAC := rfl
   have hΔs : (S.params (pubOf E) hn).Δ = E.ΔAC := rfl
   have hΔ := E.ΔAC_pos
@@ -251,11 +248,11 @@ theorem today_casts (hv : rho.ExecutionValid) (hcoll : ¬ rho.HashCollision) (hW
     simp only [AC.ACParams.ts]
     ring
   have hx2 : x ∉ rho.faultyAt ((today S rho c W η).time s 2) :=
-    fun h => hr.1 (rho.faultyAt_mono (le_min (le_add_of_nonneg_right hW) hh) h)
+    fun h => hhonest (rho.faultyAt_mono (le_min (le_add_of_nonneg_right hW) hh) h)
   obtain ⟨j, ℓ, e, hcall, hemit, hval, hsl, hle⟩ := voter_casts S rho hn hv hcoll (x := x)
     (s := s) (by rw [ht0, hΔs]; exact le_trans (by linarith) hh)
     (fun h => hx2 (rho.faultyAt_mono (by rw [ht0, hΔs]; linarith) h))
-    (fun u hu0 hu1 hu2 => hr.2 u (max_le hu0 (by rw [hts, ht0] at hu1; rw [hcc]; linarith))
+    (fun u hu0 hu1 hu2 => hawake u (max_le hu0 (by rw [hts, ht0] at hu1; rw [hcc]; linarith))
       (by rw [ht0, hΔs] at hu2; linarith))
     (watched_selected S rho c W η hs hK)
   rw [ht0, hΔs] at hle

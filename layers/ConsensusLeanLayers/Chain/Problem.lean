@@ -122,19 +122,19 @@ def Missed (d : Nat → Set V × Set V) (duty : Int) : Prop :=
 
 /-- An outage from slot `m` to slot `e`, with good slots after it, as far as they are confirmed by
 time `t`. The network may fail from the moment when the votes of slot `m` have arrived until those
-of slot `e` are cast. The time `T` is at least `k + 1` slots before slot `m` is confirmed. -/
+of slot `e` are cast. The time `T` is at least `k` slots before slot `m` is confirmed. -/
 def Out (o : Runs → Outcome V B) (k life : Nat) (r : Runs) (T b₀ b₁ t : Int) : Prop :=
   ∃ m e : Nat, (o r).Outage k life m e ∧ (∀ i : Nat, e ≤ i → 4 * i + 6 ≤ t → (o r).good i) ∧
-    T + 4 * (k + 1) ≤ 4 * m + 6 ∧ b₀ = 4 * m + 2 ∧ b₁ = 4 * e + 1
+    T + 4 * k ≤ 4 * m + 6 ∧ b₀ = 4 * m + 2 ∧ b₁ = 4 * e + 1
 
 /-- **Every outage of at most `4 * life - 5` delays is covered**, whenever it starts, also between
-two delays: it lies in one of the outages above. These are today's numbers. What was read `4 * k +
-6` delays before the outage is early enough, and the first good slot is confirmed at most 9 delays
+two delays: it lies in one of the outages above. What was read `4 * k + 2` delays
+before the outage is early enough, and the first good slot is confirmed at most 9 delays
 after it. `Δ` is a delay in units of time. -/
 def Covers (k life : Nat) : Prop := ∀ Δ T b₀ b₁ : Int, 0 < Δ → 2 * Δ ≤ b₀ → b₀ ≤ b₁ →
-  T + (4 * k + 6) * Δ ≤ b₀ → b₁ ≤ b₀ + (4 * life - 5) * Δ →
+  T + (4 * k + 2) * Δ ≤ b₀ → b₁ ≤ b₀ + (4 * life - 5) * Δ →
     ∃ m e : Nat, (4 * m + 2) * Δ ≤ b₀ ∧ b₁ ≤ (4 * e + 1) * Δ ∧ m < e ∧ e ≤ m + life ∧
-      T + 4 * (k + 1) * Δ ≤ (4 * m + 6) * Δ ∧ (4 * e + 6) * Δ ≤ b₁ + 9 * Δ
+      T + 4 * k * Δ ≤ (4 * m + 6) * Δ ∧ (4 * e + 6) * Δ ≤ b₁ + 9 * Δ
 
 /-- How fast the chain is. After an outage, the first good slot is confirmed 5 delays after its
 votes are cast. -/

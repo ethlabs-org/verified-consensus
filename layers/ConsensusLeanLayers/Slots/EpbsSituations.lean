@@ -1,6 +1,7 @@
 module
 public import ConsensusLeanLayers.Slots.EpbsGoodObligations
 public import ConsensusLeanLayers.Slots.EpbsQuorum
+public import ConsensusLeanLayers.Slots.Map
 import ConsensusLeanLayers.Slots.EpbsGood
 import ConsensusLeanLayers.Slots.EpbsHealthySlots
 import ConsensusLeanLayers.Slots.EpbsKeepLocks
@@ -90,7 +91,7 @@ private theorem heard_vote (hc : Faithful r) {s : Nat} {x : V} (hx : x ∈ (hear
   exact came hc c W η hy ht hs
 
 /-- **The others are few in every slot**, under today's condition on committees. -/
-private theorem few_from (hc : Faithful r) (hW : 4 * r.1.ΔAC ≤ W) (hη : η ≤ 0 ∨ 2 * r.1.ΔAC ≤ η) {a : Time} (hcomm : r.2.point.SleepyIn (epbsToday r c W η).watched (1 / 2) η c W a r.2.horizon) {s : Nat} (hs : a ≤ time r (4 * s)) :
+private theorem few_from (hc : Faithful r) (hW : 4 * r.1.ΔAC ≤ W) (hη : η ≤ 0 ∨ 2 * r.1.ΔAC ≤ η) {a : Time} (hcomm : (epbsToday r c W η).Counts (1 / 2) a) {s : Nat} (hs : a ≤ time r (4 * s)) :
     2 * ((heardRun r c W η).others s).ncard < (committee r c W η s).ncard := by
   change _ < (↑((epbsToday r c W η).committee s) : Set V).ncard
   rw [Set.ncard_coe_finset]
@@ -100,7 +101,7 @@ private theorem few_from (hc : Faithful r) (hW : 4 * r.1.ΔAC ≤ W) (hη : η �
   change _ = time r (4 * s + 2) + 4 * r.1.ΔAC
   exact time_add (4 * s + 2) 4
 
-private theorem few_heard (hc : Faithful r) (hW : 4 * r.1.ΔAC ≤ W) (hη : η ≤ 0 ∨ 2 * r.1.ΔAC ≤ η) (hcomm : r.2.point.SleepyIn (epbsToday r c W η).watched (1 / 2) η c W 0 r.2.horizon) :
+private theorem few_heard (hc : Faithful r) (hW : 4 * r.1.ΔAC ≤ W) (hη : η ≤ 0 ∨ 2 * r.1.ΔAC ≤ η) (hcomm : (epbsToday r c W η).Counts (1 / 2) 0) :
     Today.FewOthers (committee r c W η) (heardRun r c W η) := fun _ _ => few_from hc hW hη hcomm (time_nonneg _)
 
 /-- A slot is fine if the network keeps its deadlines and the voters outnumber the others. -/
@@ -140,7 +141,7 @@ theorem sleepy_good (hc : Faithful r) (h : Sleepy (epbsAdvert ep) r.2) :
   have o := ordered hc
   have ho := honest_nonempty hn
   have hK : r.2.point.SleepyIn (epbsToday r (catchUp r) (lookAhead r) 0).watched (1 / 2) 0 (catchUp r) (lookAhead r) 0 r.2.horizon := hK
-  refine ⟨hn, o, few_heard hc ahead (.inl le_rfl) hK, fun s hh => fine_slot (fun _ _ => reached) hc ho ahead (.inl le_rfl) (prompt_of_psync hs) (time_nonneg _) hh ?_⟩
+  refine ⟨hn, o, few_heard hc ahead (.inl le_rfl) (World.counts_late hK), fun s hh => fine_slot (fun _ _ => reached) hc ho ahead (.inl le_rfl) (prompt_of_psync hs) (time_nonneg _) hh ?_⟩
   exact World.sleepy_majority (w := epbsToday r (catchUp r) (lookAhead r) 0) (θ := 1 / 2) le_rfl le_rfl (fun s h => ready_voter hc 0 (by linarith [catchUp_ge (r := r)]) (by linarith [ahead (r := r)]) h) hK (time_nonneg _) hh (Finset.card_pos.1 (someone hc _ _ _ s))
 
 theorem engineSleepyGood : EngineSleepyGood r := fun hc => sleepy_good hc
@@ -199,7 +200,7 @@ theorem service_good [Ordered r] (hc : Faithful r) (ho : (honest r).Nonempty) {g
     (∀ s, readyFrom (epbsAdvert ep) r.2 g ≤ time r (4 * s) → 2 * ((heardRun r (catchUp r) (lookAhead r) 0).others s).ncard < (committee r (catchUp r) (lookAhead r) 0 s).ncard) ∧
       ∀ s, readyFrom (epbsAdvert ep) r.2 g ≤ time r (4 * s) → time r (4 * s + 2) ≤ r.2.horizon → SlotFine r (catchUp r) (lookAhead r) 0 s := by
   have hΔ := r.1.ΔAC_pos
-  refine ⟨fun s hr => few_from hc ahead (.inl le_rfl) (half h) hr, fun s hr hh => ?_⟩
+  refine ⟨fun s hr => few_from hc ahead (.inl le_rfl) (World.counts_late (half h)) hr, fun s hr hh => ?_⟩
   have hr' : max g 0 + catchUp r + 1 ≤ time r (4 * s) := hr
   have c12 := catchUp_ge (r := r)
   refine fine_slot (fun _ _ => reached) hc ho ahead (.inl le_rfl) (prompt_of_psync h.sync) ?_ hh (service_majority hc h hr hh)
@@ -269,65 +270,83 @@ private theorem outage_slots {k : Nat} (hk : 2 ≤ k) {b₀ b₁ : Time} (h0 : t
   push_cast
   linarith
 
+omit [Nonempty V] in
+/-- **What today's outage condition gives.** A user who read something before the outage did so at least `4 k + 2` delays before it. Seen from 2 delays into a slot, the committees are counted in time, and the catch-up reaches back over `2 k` slots. This is the only place where the size of the certified wait and look-back matters. -/
+theorem outage_world {T b₀ b₁ : Time} (h : Consensus.Outage (epbsAdvert ep) r.2 T b₀ b₁) :
+    T + ((4 * ep.k + 2 : Nat) : Time) * r.1.ΔAC ≤ b₀ ∧ 2 * r.1.ΔAC ≤ lookBack r ∧ ((4 * (ep.k + ep.k) - 2 : Nat) : Time) * r.1.ΔAC ≤ longCatchUp r + 1 ∧
+      (epbsToday r (longCatchUp r) (outageAhead r) (lookBack r)).Counts (1 / 2) 0 := by
+  have hΔ := r.1.ΔAC_pos
+  have hk := ep.two_le_k
+  have scale : ∀ {a b : Nat}, a ≤ b → (a : Time) * r.1.ΔAC ≤ (b : Time) * r.1.ΔAC := fun h => mul_le_mul_of_nonneg_right (by exact_mod_cast h) hΔ.le
+  obtain ⟨⟨-, hT, -, -⟩, -, -, hK⟩ := h
+  have hT : T + ((4 * ep.k + 6 : Nat) : Time) * r.1.ΔAC ≤ b₀ := hT
+  unfold longCatchUp lookBack outageAhead
+  set η := delays r.2 (epbsAdvert ep).params.η with eη
+  set c := max (catchUp r) (η - 1) with ec
+  have hη : ((8 * ep.k - 3 : Nat) : Time) * r.1.ΔAC ≤ η := scale (b := 8 * ep.k + 6) (by omega)
+  have h1 : r.1.ΔAC ≤ η := by
+    refine le_trans ?_ hη
+    simpa using scale (a := 1) (b := 8 * ep.k - 3) (by omega)
+  have hK : ∀ δ, 0 ≤ δ → δ ≤ η → r.2.point.SleepyIn (fun t => (epbsToday r (c + r.1.ΔAC) (4 * r.1.ΔAC) (η + r.1.ΔAC)).watched (max 0 (t - δ))) (1 / 2) η c (5 * r.1.ΔAC) 0 r.2.horizon := hK
+  refine ⟨by linarith [scale (a := 4 * ep.k + 2) (b := 4 * ep.k + 6) (by omega)], by linarith, ?_, World.counts_early ?_ ?_⟩
+  · rw [show 4 * (ep.k + ep.k) - 2 = 8 * ep.k - 3 + 1 by omega, Nat.cast_add_one, add_one_mul]
+    linarith [le_max_right (catchUp r) (η - 1)]
+  · change r.1.ΔAC < η + r.1.ΔAC
+    linarith
+  · change r.2.point.SleepyIn (epbsToday r (c + r.1.ΔAC) (4 * r.1.ΔAC) (η + r.1.ΔAC)).watched (1 / 2) (η + r.1.ΔAC - r.1.ΔAC) (c + r.1.ΔAC - r.1.ΔAC) (4 * r.1.ΔAC + r.1.ΔAC) 0 r.2.horizon
+    rw [add_sub_cancel_right, add_sub_cancel_right, show 4 * r.1.ΔAC + r.1.ΔAC = 5 * r.1.ΔAC by ring]
+    intro t t1 t2
+    have h := hK 0 le_rfl (by linarith) t t1 t2
+    dsimp only at h
+    rwa [sub_zero, max_eq_right t1] at h
+
 /-- **An outage of the network is an outage of the level**, whatever the quorum rule. -/
 theorem outage_good (hc : Faithful r) {T b₀ b₁ : Time} (h : Consensus.Outage (epbsAdvert ep) r.2 T b₀ b₁) :
     3 * (honest r)ᶜ.ncard < 2 * Nat.card V ∧ ∃ _ : Ordered r,
-      Today.FewOthers (committee r (longCatchUp r) (lookAhead r) (lookBack r)) (heardRun r (longCatchUp r) (lookAhead r) (lookBack r)) ∧
+      Today.FewOthers (committee r (longCatchUp r) (outageAhead r) (lookBack r)) (heardRun r (longCatchUp r) (outageAhead r) (lookBack r)) ∧
         ∃ m e, time r (4 * m + 2) ≤ b₀ ∧ b₀ < time r (4 * m + 6) ∧ b₁ ≤ time r (4 * e + 1) ∧ time r (4 * e + 1) < b₁ + 4 * r.1.ΔAC ∧
-          (time r (4 * e + 2) ≤ r.2.horizon → (outcome r (longCatchUp r) (lookAhead r) (lookBack r)).Outage ep.k ep.k m e) ∧
-          ∀ s, s < m ∨ e ≤ s → time r (4 * s + 2) ≤ r.2.horizon → SlotFine r (longCatchUp r) (lookAhead r) (lookBack r) s := by
-  obtain ⟨⟨hT0, hT, h01, hb⟩, hnet, hp, hK⟩ := h
+          (time r (4 * e + 2) ≤ r.2.horizon → (outcome r (longCatchUp r) (outageAhead r) (lookBack r)).Outage ep.k ep.k m e) ∧
+          ∀ s, s < m ∨ e ≤ s → time r (4 * s + 2) ≤ r.2.horizon → SlotFine r (longCatchUp r) (outageAhead r) (lookBack r) s := by
+  obtain ⟨hT, hb2, hlong, counts⟩ := outage_world h
+  obtain ⟨⟨hT0, -, h01, hb⟩, hnet, hp, -⟩ := h
   replace hp := EnvPoint.sleepyIn_univ_iff_eta.1 hp
   have hΔ := r.1.ΔAC_pos
   have hk := ep.two_le_k
-  have hT : T + ((4 * ep.k + 6 : Nat) : Time) * r.1.ΔAC ≤ b₀ := hT
   have hb : b₁ ≤ b₀ + ((4 * ep.k - 5 : Nat) : Time) * r.1.ΔAC := hb
-  -- the numbers
-  have hback : lookBack r = ((8 * ep.k + 6 : Nat) : Time) * r.1.ΔAC := rfl
-  have scale : ∀ {a b : Nat}, a ≤ b → (a : Time) * r.1.ΔAC ≤ (b : Time) * r.1.ΔAC := fun h => mul_le_mul_of_nonneg_right (by exact_mod_cast h) hΔ.le
-  have hb2 : 2 * r.1.ΔAC ≤ lookBack r := by rw [hback]; exact_mod_cast scale (a := 2) (by omega)
   have hbpos : 0 < lookBack r := by linarith
-  have hlong : ((4 * (ep.k + ep.k) + 2 : Nat) : Time) * r.1.ΔAC ≤ longCatchUp r := by
-    refine le_trans ?_ (le_max_right _ _)
-    have h1 := scale (a := 4 * (ep.k + ep.k) + 3) (b := 8 * ep.k + 6) (by omega)
-    have h2 : ((4 * (ep.k + ep.k) + 3 : Nat) : Time) * r.1.ΔAC = ((4 * (ep.k + ep.k) + 2 : Nat) : Time) * r.1.ΔAC + r.1.ΔAC := by push_cast; ring
-    have h3 : (1 : Time) ≤ r.1.ΔAC := hΔ
-    rw [hback]
-    linarith
-  have h6 : 6 * r.1.ΔAC ≤ longCatchUp r := le_trans (by linarith [catchUp_ge (r := r)]) (le_max_left _ _)
+  have ahead4 : 4 * r.1.ΔAC ≤ outageAhead r := le_rfl
+  have h6 : 6 * r.1.ΔAC ≤ longCatchUp r := by
+    have h := le_max_left (catchUp r) (delays r.2 (epbsAdvert ep).params.η - 1)
+    unfold longCatchUp
+    linarith [catchUp_ge (r := r)]
   have hn : 3 * (honest r)ᶜ.ncard < 2 * Nat.card V := by
     have h := hp r.2.horizon hc.valid.horizon_nonneg le_rfl
     unfold EnvPoint.EtaReadyAbove at h
-    rw [ite_eq_right (not_le.2 (show 0 < delays r.2 (epbsAdvert ep).params.η from hbpos))] at h
+    rw [ite_eq_right (not_le.2 (show 0 < delays r.2 (epbsAdvert ep).params.η from mul_pos (by exact_mod_cast (by omega : 0 < 8 * ep.k + 6)) hΔ))] at h
     exact more_honest (World.few_faulty (p := r.2.point) (W := delays r.2 (epbsAdvert ep).params.ahead) (mul_nonneg (Int.natCast_nonneg _) hΔ.le)
       (Finset.subset_union_left.trans Finset.subset_union_left) Finset.subset_union_right h)
   have o := ordered hc
   have ho := honest_nonempty hn
-  let w := epbsToday r (longCatchUp r) (lookAhead r) (lookBack r)
-  have hK : ∀ δ, 0 ≤ δ → δ ≤ lookBack r → r.2.point.SleepyIn (fun t => w.watched (max 0 (t - δ))) (1 / 2) (lookBack r) (longCatchUp r) (lookAhead r) 0 r.2.horizon := hK
-  have hK0 : r.2.point.SleepyIn w.watched (1 / 2) (lookBack r) (longCatchUp r) (lookAhead r) 0 r.2.horizon := fun t h0 h1 => by
-    have h := hK 0 le_rfl hbpos.le t h0 h1
-    dsimp only at h
-    rw [sub_zero, max_eq_right h0] at h
-    exact h
+  let w := epbsToday r (longCatchUp r) (outageAhead r) (lookBack r)
   have maj : ∀ s, time r (4 * s + 2) ≤ r.2.horizon → (w.others s).card < (w.voters s).card := fun s hh =>
-    (World.outnumbered (w := w) (fun s h => ready_voter hc _ h6 (by linarith [ahead (r := r)]) h) (θ := 1 / 2) le_rfl hbpos hK hh (Finset.card_pos.1 (someone hc _ _ _ s))).1
+    (World.outnumbered (w := w) (fun s h => duty_voter hc _ h6 (by linarith) h) (θ := 1 / 2) le_rfl hbpos counts (same_committee _ _ _) hh (Finset.card_pos.1 (someone hc _ _ _ s))).1
   have h2 : time r 2 ≤ b₀ := by
-    have h := scale (a := 2) (b := 4 * ep.k + 6) (by omega)
+    have h : ((2 : Nat) : Time) * r.1.ΔAC ≤ ((4 * ep.k + 2 : Nat) : Time) * r.1.ΔAC :=
+      mul_le_mul_of_nonneg_right (by exact_mod_cast (by omega : 2 ≤ 4 * ep.k + 2)) hΔ.le
     change ((2 : Nat) : Time) * r.1.ΔAC ≤ b₀
     linarith
   obtain ⟨m, e, hm, hm', he, he', hme, hem⟩ := outage_slots hk h2 h01 hb
-  have fine : ∀ s, s < m ∨ e ≤ s → time r (4 * s + 2) ≤ r.2.horizon → SlotFine r (longCatchUp r) (lookAhead r) (lookBack r) s := by
+  have fine : ∀ s, s < m ∨ e ≤ s → time r (4 * s + 2) ≤ r.2.horizon → SlotFine r (longCatchUp r) (outageAhead r) (lookBack r) s := by
     rintro s (hs | hs) hh
-    · refine fine_slot (g := 0) (fun d hd _ => ?_) hc ho ahead (.inr hb2) (prompt_of_syncUntil hnet.1 0) (time_nonneg _) hh (maj s hh)
+    · refine fine_slot (g := 0) (fun d hd _ => ?_) hc ho ahead4 (.inr hb2) (prompt_of_syncUntil hnet.1 0) (time_nonneg _) hh (maj s hh)
       have := time_mono (r := r) (show 4 * s + d ≤ 4 * m + 2 by omega)
       linarith
-    · exact fine_slot (fun _ _ => reached) hc ho ahead (.inr hb2) (prompt_of_psync hnet.2) (he.trans (time_mono (by omega))) hh (maj s hh)
-  refine ⟨hn, o, few_heard hc ahead (.inr hb2) hK0, m, e, hm, hm', he, he', fun hh => ?_, fine⟩
+    · exact fine_slot (fun _ _ => reached) hc ho ahead4 (.inr hb2) (prompt_of_psync hnet.2) (he.trans (time_mono (by omega))) hh (maj s hh)
+  refine ⟨hn, o, few_heard hc ahead4 (.inr hb2) counts, m, e, hm, hm', he, he', fun hh => ?_, fine⟩
   have reach : ∀ {s}, s ≤ e → time r (4 * s + 2) ≤ r.2.horizon := fun h => (time_mono (by omega)).trans hh
-  refine ⟨fun i hi => (fine i (.inl hi) (reach (by omega))).1, ?_, ⟨hme, hem⟩, hk, fun s h1 h2 v hv i hik him his => ?_⟩
-  · exact onTime_of_prompt hc ho ahead (.inr hb2) (prompt_of_syncUntil hnet.1 0) (time_nonneg _) (by linarith) (maj m (reach hme.le))
-  · refine .inl ⟨World.voter_stayed (w := w) (by change 0 ≤ lookAhead r; linarith [ahead (r := r)]) hbpos hlong ((time_mono (by omega)).trans (reach h2)) hv (h2.trans hem) hik him his, ?_⟩
+  refine ⟨fun i hi => (fine i (.inl hi) (reach (by omega))).1, ?_, ⟨hme, hem⟩, hk, fun s h1 h2 v hv i hik him => ?_⟩
+  · exact onTime_of_prompt hc ho ahead4 (.inr hb2) (prompt_of_syncUntil hnet.1 0) (time_nonneg _) (by linarith) (maj m (reach hme.le))
+  · refine .inl ⟨World.voter_stayed (w := w) (by change 0 ≤ outageAhead r; linarith) hbpos hlong ((time_mono (by omega)).trans (reach h2)) hv (h2.trans hem) hik him h1, ?_⟩
     exact (time_mono (by omega)).trans (reach h2)
 
 theorem engineOutageGood : EngineOutageGood r := fun _ _ _ hc => outage_good hc

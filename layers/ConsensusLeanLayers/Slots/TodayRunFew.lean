@@ -26,7 +26,7 @@ variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} {S : Setup}
   {c W η : Time}
 
 /-- The committee that is watched stays the same for the first 2 delays of a slot. -/
-private theorem watched_same {s : Nat} {t : Time} (h1 : (today S rho c W η).time s 0 ≤ t)
+theorem watched_same {s : Nat} {t : Time} (h1 : (today S rho c W η).time s 0 ≤ t)
     (h2 : t ≤ (today S rho c W η).time s 2) :
     Today.watched S rho t = (today S rho c W η).committee s := by
   have hΔ := E.ΔAC_pos
@@ -50,7 +50,7 @@ private theorem watched_same {s : Nat} {t : Time} (h1 : (today S rho c W η).tim
 /-- **Fewer than half of a committee vote without being voters**, as far as this reaches anybody. -/
 theorem few_reached {on : Bool} (hc : Faithful S rho on) (hW : 4 * E.ΔAC ≤ W)
     (hη : η ≤ 0 ∨ 2 * E.ΔAC ≤ η)
-    {a : Time} (hcomm : rho.point.SleepyIn (Today.watched S rho) (1 / 2) η c W a rho.horizon)
+    {a : Time} (hcomm : (today S rho c W η).Counts (1 / 2) a)
     (hK : ∀ s, 0 < ((today S rho c W η).committee s).card) (s : Nat) (ha : a ≤ time E (4 * s)) :
     2 * (Optimistic.Link.reached (run S rho hn c W η on) s).ncard <
       (↑((today S rho c W η).committee s) : Set V).ncard := by

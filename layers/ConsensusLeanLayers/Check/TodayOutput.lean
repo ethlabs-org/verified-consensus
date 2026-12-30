@@ -322,11 +322,11 @@ theorem outputFacts {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {k c :
   obtain ⟨k1, k2⟩ := l4 P r rfl h few q
   have steady := hold.steady k k1
   have covered := hold.covered k k l3 ((limitsMove V B _ rank _ Φ r.domain twoProposals r size).keeps h hk law k2)
-  have through : ∀ {m e u s C}, (r.outcome P).Outage k k m e → s + k + 1 ≤ m → r.Confirms P u s C → ∀ n, (∀ i, e ≤ i → i < n → r.Good P.toCount i) →
+  have through : ∀ {m e u s C}, (r.outcome P).Outage k k m e → s + k ≤ m → r.Confirms P u s C → ∀ n, (∀ i, e ≤ i → i < n → r.Good P.toCount i) →
       (s < n → (r.outcome P).AllVoteFor n C) ∧ ∀ i ≤ n, ∀ w, ∀ X ∈ r.mayBind P w i, OneChain C X := fun O hsm hC n hg =>
     have T := outage_core h hc q hb le_rfl steady covered O hsm (confirmed_early h hc q rest hb O.before hC)
     ⟨fun hn => T.1 n hn hg, T.2.1 n hg⟩
-  have against : ∀ {m e u s C}, (r.outcome P).Outage k k m e → s + k + 1 ≤ m → r.Confirms P u s C → ∀ v t, (∀ i, e ≤ i → i < slotAt t → r.Good P.toCount i) → OneChain C (Φ v t).root := by
+  have against : ∀ {m e u s C}, (r.outcome P).Outage k k m e → s + k ≤ m → r.Confirms P u s C → ∀ v t, (∀ i, e ≤ i → i < slotAt t → r.Good P.toCount i) → OneChain C (Φ v t).root := by
     intro m e u s C O hsm hC v t hg
     rcases (root v t).2 with e | ⟨w, i, hi, X, hX, h1⟩
     · exact Or.inr (e.le.trans bot_le)

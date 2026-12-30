@@ -297,15 +297,30 @@ theorem outage_root {m e s₀ w : Nat} {C : B} (Th : D.given.Through m e s₀ w 
   · exact one_down G.chain.tree (Th.fit t (by omega) u X hX) le_rfl (h1.trans h3)
 
 /-- **What a node showed early enough before an outage**: where it was solid. -/
-theorem solid_before {m : Nat} (st : ∀ i < m, (q.outcome (wider k c committee way Φ dom q) r).good i) {u : V} {i : T} {C : B} (h1 : step i / 4 + 1 + k ≤ m) (h2 : C ≤ d.kept u i) :
+theorem solid_before {m : Nat} (st : ∀ i < m, (q.outcome (wider k c committee way Φ dom q) r).good i) {u : V} {i : T} {C : B} (h1 : step i / 4 + k ≤ m) (h2 : C ≤ d.kept u i) :
     ∃ s₀ ≤ step i / 4, Carried (wider k c committee way Φ dom q) q r s₀ C ∨ r.Found s₀ C := by
-  have hle : slotAt (step i) ≤ step i / 4 := by unfold slotAt; omega
-  have hj : (q.outcome (wider k c committee way Φ dom q) r).Settled k 0 (slotAt (step i)) := ⟨fun j _ hj => st j (by omega), Nat.zero_le _, Or.inl rfl⟩
-  rcases D.source_of hj h2 fun _ _ _ => Nat.zero_le _ with h3 | h3 | ⟨s, w, hw, h4, h3⟩
-  · exact ⟨_, hle, Or.inl ((D.round _ hj).down (h3.trans (D.seen.below u i _ (step_le i))) ((D.round _ hj).root u (4 * slotAt (step i) + 6) (by omega)))⟩
-  · exact ⟨_, hle, Or.inl (Or.inl h3)⟩
+  -- The current slot need not be settled when k = 0. Trace each source to its own slot.
+  have genesis : C ≤ (⊥ : B) → (r.outcome (wider k c committee way Φ dom q)).AllVoteFor 0 C :=
+    fun h _ _ => h.trans bot_le
+  rcases of_kept h2 with hr | hr
+  · have hb := hr.trans (D.seen.below u i (step i / 4) (by omega))
+    rcases D.given.law.root u (step i / 4 + 1) with h | ⟨v, t, ht, X, hX, h⟩
+    · exact ⟨0, Nat.zero_le _, Or.inl (Or.inl (genesis (hb.trans h.le)))⟩
+    have hCX := hb.trans h
+    rcases way_holds_fixed hX with ⟨j, hj, hF⟩ | hQ | ⟨hc, -⟩
+    · rcases hF with ⟨x, R, hR, hXR⟩ | ⟨x, w, hw, hXw⟩
+      · exact ⟨j, by omega, Or.inr ⟨x, R, hR, hCX.trans hXR⟩⟩
+      · exact ⟨j, by omega, Or.inl (Or.inr ⟨x, w, hw, hCX.trans hXw⟩)⟩
+    · obtain ⟨x, w, hw, hXw⟩ := hQ
+      exact ⟨t, by omega, Or.inl (Or.inr ⟨x, w, hw, hCX.trans hXw⟩)⟩
+    · exact absurd (D.given.few (t + 1) (Nat.zero_le _)) (not_lt.2 hc)
+  rcases D.seen.source u i with h | ⟨s, hs, h⟩ | ⟨s, w, hw, h⟩
+  · exact ⟨0, Nat.zero_le _, Or.inl (Or.inl (genesis (hr.trans h.le)))⟩
+  · have settled : (q.outcome (wider k c committee way Φ dom q) r).Settled k 0 s :=
+      ⟨fun j _ hj => st j (by omega), Nat.zero_le _, Or.inl rfl⟩
+    exact ⟨s, by omega, (D.round s settled).confirmed (Run.closed D.given.chain _ _ _ _ h hr)⟩
   · obtain ⟨h5, h6⟩ := D.seen.written u i s w hw
-    exact ⟨s, h6, Or.inl (Or.inr ⟨u, w, h5, h3⟩)⟩
+    exact ⟨s, h6, Or.inl (Or.inr ⟨u, w, h5, hr.trans h.le⟩)⟩
 
 /-- **The output survives an outage.** -/
 theorem survives (un : ∀ v i C, d.reads v i → Unhindered (wider k c committee way Φ dom q) q r v (slotAt (step i)) C → free v i C) :
@@ -317,8 +332,8 @@ theorem survives (un : ∀ v i C, d.reads v i → Unhindered (wider k c committe
   have ht := h.tree
   have short := O.short
   rw [D.seen.next] at h1
-  obtain ⟨s₀, hs, hC⟩ := D.solid_before O.before h1 h2.1
-  obtain ⟨hall, thr, armed⟩ := G.outage_solid O (by omega : s₀ + k + 1 ≤ m) hC
+  obtain ⟨s₀, hs, hC⟩ := D.solid_before O.before (by omega) h2.1
+  obtain ⟨hall, thr, armed⟩ := G.outage_solid O (by omega : s₀ + k ≤ m) hC
   have k2 := O.binds
   constructor
   · -- after the first good slot
@@ -371,10 +386,7 @@ theorem survives (un : ∀ v i C, d.reads v i → Unhindered (wider k c committe
     · rcases Nat.lt_or_ge s m with h9 | h9
       · have fine : ∀ n < m, (q.outcome (wider k c committee way Φ dom q) r).Settled k 0 n := fun n hn => ⟨fun j _ hj => O.before j (by omega), Nat.zero_le n, Or.inl rfl⟩
         exact D.kn_one (fine s₀ (by omega)) (fine s h9) (Or.inl hC) (Or.inl ((D.round s (fine s h9)).confirmed ⟨⟨R, hR, h3.trans hRR⟩, fun X h => one_down ht (hX X h) h3 le_rfl⟩))
-      · obtain ⟨qr, hq⟩ := G.plain_reads
-        rcases armed v (fun j a b => ha j a b) s h9 (by unfold slotAt at h6; omega) with low | ⟨X, h1, hCX⟩
-        · exact ht _ _ R ((low.trans (h.climbs v _ _ (by omega))).trans (output_root qr hR)) (h3.trans hRR)
-        · exact one_down ht ((hX X h1).elim (fun h => ht _ _ X hCX h) fun h => Or.inl (hCX.trans h)) le_rfl h3
+      · exact one_down ht (armed v ha s h9 (by unfold slotAt at h6; omega) _ ⟨⟨R, hR, hRR⟩, hX⟩) le_rfl h3
     · obtain ⟨h5, h6⟩ := D.seen.written v i s w hw
       exact one_down ht (Th.quick (by omega) ⟨v, w, h5, le_rfl⟩) le_rfl (h3.trans h4.le)
 end

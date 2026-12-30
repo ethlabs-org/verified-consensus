@@ -214,16 +214,16 @@ theorem facts : Facts r (lev slot rank k c committee f K r W) (r.Good (lev slot 
     · exact Or.inr hle
     · exact Or.inl ((R.chain.results s v hv C).1 ⟨C, le_rfl, hle,
         (counted R).all s C hs hC v (R.chain.before s 2 6 (by omega) hv) _ (by omega) (fun x hx => hle.trans (hC x hx)) v 6 _ _ le_rfl (backed_of le_rfl)⟩)
-  next s C hs hC hu w hw hready := by
+  next s C hC hu w hw hready := by
     obtain ⟨H, hH, hle⟩ := vote_up R hw
     have hws := R.chain.joined s hw
     refine le_trans (voter_takes R hready hu hH fun hr => ?_) hle
-    rcases hC with ⟨v, hC⟩ | hC
+    rcases hC with ⟨hs, v, hC⟩ | ⟨hs, hC⟩
     · obtain ⟨hv, hm⟩ := found_maj R hC
       exact (counted R).passed s C hs v hv hm w hws hr
-    · refine ⟨(counted R).all s C hs.toOnTime hC w (R.chain.before s 2 5 (by omega) hws) (4 * s + 5) (by omega) (fun x hx => hr.trans (hC x hx)) w 5 _ _
+    · refine ⟨(counted R).all s C hs hC w (R.chain.before s 2 5 (by omega) hws) (4 * s + 5) (by omega) (fun x hx => hr.trans (hC x hx)) w 5 _ _
         ((resolved_mono R.chain (R.chain.before s 3 5 (by omega) hws) (by omega) (by omega) le_rfl).trans Set.subset_union_left) (view_le R.chain hws), ?_⟩
-      obtain ⟨x, hx⟩ := (counted R).someone s hs.toOnTime
+      obtain ⟨x, hx⟩ := (counted R).someone s hs
       exact ⟨_, R.chain.stores w _ _ (by omega) (hs.blocks x hx w (R.chain.before s 2 5 (by omega) hws) ((R.chain.climbs w _ _ (by omega)).trans (hr.trans (hC x hx)))), hC x hx⟩
   bound s w hw := by
     obtain ⟨H, ⟨X, hX, hwalk, -⟩, hle⟩ := vote_up R hw

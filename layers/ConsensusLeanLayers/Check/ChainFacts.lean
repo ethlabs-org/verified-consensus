@@ -35,7 +35,7 @@ structure Facts (r : Run V B) (P : Parts V B) (good : Nat → Prop) (leads : Nat
   result : ∀ s C, r.OnTime P.toCount s → (r.outcome P).AllVoteFor s C → r.Uncontested P (s + 1) C → ∀ v ∈ awake s,
     (∃ R, r.result v s = some R ∧ C ≤ R) ∨ C ≤ P.root v (4 * s + 6)
   /-- What somebody found, or all voted for, is part of each vote of the next slot. -/
-  next : ∀ s C, good s → r.Found s C ∨ (r.outcome P).AllVoteFor s C → r.Uncontested P (s + 1) C → ∀ v ∈ r.voters (s + 1), r.Ready P v s → C ≤ r.vote (s + 1) v
+  next : ∀ s C, (good s ∧ r.Found s C) ∨ (r.OnTime P.toCount s ∧ (r.outcome P).AllVoteFor s C) → r.Uncontested P (s + 1) C → ∀ v ∈ r.voters (s + 1), r.Ready P v s → C ≤ r.vote (s + 1) v
   bound : ∀ s, ∀ v ∈ r.voters (s + 1), P.root v (4 * s + 5) ≤ r.vote (s + 1) v ∧ ∀ X ∈ r.locks P v (s + 1), X ≤ r.vote (s + 1) v
   exact : ∀ s p Q, good s → r.LocksFollowed P s → leads s p Q → ∀ w ∈ r.voters (s + 1), r.vote (s + 1) w = Q.block
 
@@ -65,9 +65,17 @@ theorem ready (F : Facts r P good leads awake) {t v} (ht : good t) (hv : v ∈ r
   obtain ⟨W, hW, h1⟩ := F.there t ht i hi x hx v hv (hR.trans hXx)
   exact ⟨W, hW, hXx.trans h1⟩
 
+/-- After a slot on time in which all votes follow the locks, every voter is ready: it has a voted
+block, and that is above every lock. -/
+theorem ready_on (h : r.Follows P) (F : Facts r P good leads awake) {t v} (ht : r.OnTime P.toCount t) (hv : v ∈ r.up t 5) (hL : r.LocksFollowed P t) : r.Ready P v t := by
+  intro u t' ht' X hX hR
+  obtain ⟨x, hx⟩ := F.someone t ht
+  have h1 := hL u t' ht' X hX x hx
+  exact ⟨_, h.stores v _ _ (by omega) (ht.blocks x hx v (h.before t 2 5 (by omega) hv) ((h.climbs v _ _ (by omega)).trans (hR.trans h1))), h1⟩
+
 /-- One slot on, if the locks held so far are followed. -/
 theorem step (h : r.Follows P) (F : Facts r P good leads awake) {s X} (hs : good s) (hL : r.LocksFollowed P s) (hX : r.Found s X ∨ (r.outcome P).AllVoteFor s X) : (r.outcome P).AllVoteFor (s + 1) X :=
-  fun v hv => F.next s X hs hX (fun u t ht M hM => F.all_one h (F.onTime s hs) hX (hL u t (by omega) M hM)) v hv
+  fun v hv => F.next s X (hX.imp (⟨hs, ·⟩) (⟨F.onTime s hs, ·⟩)) (fun u t ht M hM => F.all_one h (F.onTime s hs) hX (hL u t (by omega) M hM)) v hv
     (F.ready hs (h.joined s hv) fun u t ht M hM => have ⟨x, hx⟩ := F.someone s (F.onTime s hs); Or.inr ⟨s, le_rfl, x, hx, hL u t ht M hM x hx⟩)
 
 /-- From a good start, whatever is in a result is followed. -/
@@ -215,27 +223,22 @@ theorem voted (F : Facts r P good leads awake) (hk : life ≤ k) (hS : r.Steady 
   · exact ⟨j, le_rfl, by omega, F.time O hjm⟩
 
 theorem core (h : r.Follows P) (F : Facts r P good leads awake) (hk : life ≤ k) (hS : r.Steady P k) (ha : r.CoveredAwake P k life) {m e s : Nat} {C : B} (O : (out r P good leads awake).Outage k life m e)
-    (hsm : s + k + 1 ≤ m) (before : ∀ i, s < i → i ≤ m → (r.outcome P).AllVoteFor i C) :
+    (hsm : s + k ≤ m) (before : ∀ i, s < i → i ≤ m → (r.outcome P).AllVoteFor i C) :
     (∀ s' > s, (∀ i, e ≤ i → i < s' → good i) → (r.outcome P).AllVoteFor s' C) ∧ (∀ t, (∀ i, e ≤ i → i < t → good i) → ∀ t' ≤ t, ∀ w, ∀ X ∈ r.mayBind P w t', OneChain C X) ∧
-      ∀ w, (∀ i, m ≤ i + k → i ≤ m → w ∈ awake i) → ∀ s, m ≤ s → s < e → w ∈ r.up s 5 → C ≤ P.root w (4 * (s + 1)) ∨ ∃ X ∈ P.vetoes r w s, C ≤ X := by
+      ∀ w, (∀ i, m < i + k → i ≤ m → w ∈ awake i) → ∀ s, m < s → s < e → w ∈ r.up s 5 → C ≤ P.root w (4 * (s + 1)) ∨ ∃ X ∈ P.vetoes r w s, C ≤ X := by
   have h0 := O.short
   have fit : ∀ t, (∀ i, e ≤ i → i < t → good i) → (∀ i, s < i → i < t → (r.outcome P).AllVoteFor i C) → ∀ t' ≤ t, ∀ x, ∀ X ∈ r.mayBind P x t', OneChain C X :=
     fun t hg hw => F.fit h hk hS O (by omega) before hg hw
-  have armed : ∀ w t, (∀ i, m ≤ i + k → i ≤ m → i < t → w ∈ awake i) → m ≤ t → t < e → w ∈ r.up t 5 → (∀ i, s < i → i < t + 1 → (r.outcome P).AllVoteFor i C) →
+  have armed : ∀ w t, (∀ i, m < i + k → i ≤ m → w ∈ awake i) → m < t → t < e → w ∈ r.up t 5 → (∀ i, s < i → i < t + 1 → (r.outcome P).AllVoteFor i C) →
       C ≤ P.root w (4 * (t + 1)) ∨ (∃ X ∈ r.locks P w (t + 1), C ≤ X) ∧ ∃ X ∈ P.vetoes r w t, C ≤ X := by
     intro w t hw h1 h2 hup hall
     have h9 := O.binds
-    -- in slot `m + 1` it is the lock written after slot `m - 1`, and from then on the one of slot `m`
-    obtain ⟨m', h5, h6, h7, h8⟩ : ∃ m', m' ≤ m ∧ m ≤ m' + 1 ∧ m' < t ∧ t < m' + life := by
-      rcases Nat.lt_or_ge m t with h | h
-      · exact ⟨m, le_rfl, by omega, h, by omega⟩
-      · exact ⟨m - 1, by omega, by omega, by omega, by omega⟩
-    have res : ∀ i ≤ m', m' < i + k → (∃ R, r.result w i = some R ∧ C ≤ R) ∨ C ≤ P.root w (4 * i + 6) := fun i h3 h4 =>
-      F.result i C (F.time O (h3.trans h5)) (before i (by omega) (by omega)) (fun x t' ht' X hX => fit i (fun i' a b => by omega) (fun i' a b => before i' a (by omega)) t' (by omega) x X (Or.inl hX))
-        w (hw i (by omega) (h3.trans h5) (by omega))
+    have res : ∀ i ≤ m, m < i + k → (∃ R, r.result w i = some R ∧ C ≤ R) ∨ C ≤ P.root w (4 * i + 6) := fun i h3 h4 =>
+      F.result i C (F.time O h3) (before i (by omega) h3) (fun x t' ht' X hX => fit i (fun i' a b => by omega) (fun i' a b => before i' a (by omega)) t' (by omega) x X (Or.inl hX))
+        w (hw i h4 h3)
     by_cases low : C ≤ P.root w (4 * (t + 1))
     · exact Or.inl low
-    exact Or.inr (ha w m' C ⟨by omega, fun i h3 h4 => (res i h3 h4).resolve_right fun h1 => low (h1.trans (h.climbs w _ _ (by omega)))⟩ t h7 h8 hup (fun i a b => hall i (by omega) (by omega))
+    exact Or.inr (ha w m C ⟨by omega, fun i h3 h4 => (res i h3 h4).resolve_right fun h1 => low (h1.trans (h.climbs w _ _ (by omega)))⟩ t h1 (by omega) hup (fun i a b => hall i (by omega) (by omega))
       fun x t' ht' X hX => fit (t + 1) (fun i a b => by omega) hall t' (by omega) x X (Or.inl hX))
   have all : ∀ s' > s, (∀ i, e ≤ i → i < s' → good i) → (r.outcome P).AllVoteFor s' C := by
     intro s' hs' hg
@@ -248,17 +251,23 @@ theorem core (h : r.Follows P) (F : Facts r P good leads awake) (hk : life ≤ k
     intro w hw
     rcases Nat.lt_or_ge e (t + 1) with he | he
     · have ht := hg t (by omega) (by omega)
-      exact F.next t C ht (Or.inr (ih' t (by omega) (by omega))) (fun x t' ht' X hX => fit (t + 1) hg ih' t' (by omega) x X (Or.inl hX)) w hw
+      exact F.next t C (Or.inr ⟨F.onTime t ht, ih' t (by omega) (by omega)⟩) (fun x t' ht' X hX => fit (t + 1) hg ih' t' (by omega) x X (Or.inl hX)) w hw
         (F.ready ht (h.joined t hw) fun u t' ht' X hX => voted_mono (F.voted hk hS O (w := t + 1) hg t' (by omega) u X (Or.inl hX)) ht')
-    · rcases armed w t (fun i a b c => O.stayed (t + 1) (by omega) he w hw i a b (by omega)) (by omega) (by omega) (h.joined t hw) ih' with low | ⟨⟨X, hX, hCX⟩, -⟩
+    rcases Nat.lt_or_ge m t with hmt | hmt
+    swap
+    · -- slot `m + 1`: the votes of slot `m` have arrived, and so it needs no lock
+      obtain rfl : t = m := by omega
+      exact F.next t C (Or.inr ⟨O.last, before t (by omega) le_rfl⟩) (fun x t' ht' X hX => fit (t + 1) hg ih' t' (by omega) x X (Or.inl hX)) w hw
+        (F.ready_on h O.last (h.joined t hw) fun u t' ht' X hX => F.bind h (Steady.resting hS) O.before ht' X (Or.inl hX))
+    · rcases armed w t (O.stayed (t + 1) (by omega) he w hw) hmt (by omega) (h.joined t hw) ih' with low | ⟨⟨X, hX, hCX⟩, -⟩
       · exact (low.trans (h.climbs w _ _ (by omega))).trans (F.bound t w hw).1
       · exact hCX.trans ((F.bound t w hw).2 X hX)
   exact ⟨all, fun t hg => fit t hg fun i a b => all i a fun i' a' b' => hg i' a' (by omega), fun w hw t h1 h2 hup =>
-    (armed w t (fun i a b _ => hw i a b) h1 h2 hup fun i a b => all i a fun i' a' b' => by omega).imp_right And.right⟩
+    (armed w t hw h1 h2 hup fun i a b => all i a fun i' a' b' => by omega).imp_right And.right⟩
 
 /-- **The output survives an outage, and no lock is against it.** -/
 theorem outage (h : r.Follows P) (F : Facts r P good leads awake) (hk : life ≤ k) (hS : r.Steady P k) (ha : r.CoveredAwake P k life) : (out r P good leads awake).Survives k life ∧
-    ∀ m e v s C, (out r P good leads awake).Outage k life m e → s + k + 1 ≤ m → r.Confirms P v s C → ∀ s', (∀ i, e ≤ i → i ≤ s' → good i) → ∀ u, ∀ t ≤ s' + 1, ∀ X ∈ r.mayBind P u t, OneChain C X := by
+    ∀ m e v s C, (out r P good leads awake).Outage k life m e → s + k ≤ m → r.Confirms P v s C → ∀ s', (∀ i, e ≤ i → i ≤ s' → good i) → ∀ u, ∀ t ≤ s' + 1, ∀ X ∈ r.mayBind P u t, OneChain C X := by
   refine ⟨fun m e v s C O hsm hC => ?_, fun m e v s C O hsm hC s' hg u t ht =>
     (F.core h hk hS ha O hsm (F.early h (Steady.resting hS) O.before hC)).2.1 (s' + 1) (fun i h1 h2 => hg i h1 (by omega)) t ht u⟩
   obtain ⟨all, fine, armed⟩ := F.core h hk hS ha O hsm (F.early h (Steady.resting hS) O.before hC)
@@ -268,6 +277,17 @@ theorem outage (h : r.Follows P) (F : Facts r P good leads awake) (hk : life ≤
       fun X hX => fine (s' + 1) (fun i h1 h2 => hg i h1 (by omega)) s' (by omega) w X (Or.inr (Or.inr hX))⟩
   obtain ⟨⟨R, hR, hDR⟩, hD⟩ := hD
   have hup : w ∈ r.up s' 5 := h.before s' 5 6 (by omega) (hR.elim (awake_of h) fun h => h.2.1)
+  rcases h1.lt_or_eq with h1 | rfl
+  swap
+  · -- slot `m`: the node counts its votes
+    obtain ⟨R', hR', hCR⟩ := F.in_output O.last (F.early h (Steady.resting hS) O.before hC m (by omega) le_rfl) (fun x t' ht' X hX => fine (m + 1) (fun i a b => by omega) t' (by omega) x X (Or.inl hX)) (hw m (by omega) le_rfl)
+    obtain rfl : R' = R := by
+      rcases hR with hR | ⟨h3, -, hR⟩ <;> rcases hR' with hR' | ⟨h4, -, hR'⟩
+      · exact Option.some.inj (hR'.symm.trans hR)
+      · exact absurd (hR.symm.trans h4) (by simp)
+      · exact absurd (hR'.symm.trans h3) (by simp)
+      · exact Option.some.inj (hR'.symm.trans hR)
+    exact h.tree _ _ _ hCR hDR
   rcases armed w hw s' h1 h2 hup with low | ⟨X, hX, hCX⟩
   · exact h.tree _ _ R ((low.trans (h.climbs w _ _ (by omega))).trans (F.output w s' R hR).1) hDR
   · exact (hD X hX).elim (fun h1 => h.tree _ _ X hCX h1) fun h1 => Or.inl (hCX.trans h1)

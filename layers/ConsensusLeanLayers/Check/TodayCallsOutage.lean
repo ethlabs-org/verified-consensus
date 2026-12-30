@@ -238,7 +238,7 @@ theorem outage_slot (hr : BackedRuns k c committee rank r f justified K enough) 
     (few : ∀ s ≤ N, 2 * (r.others s).ncard < (committee s).ncard)
     (some : ∀ s, 0 < (committee s).ncard) :
     let P := goldilocks k c committee rank (fun v t => (K v t).limits f) r.domain
-    ∀ {m e s : Nat} {C : B}, (r.outcome P).Outage k k m e → s + k + 1 ≤ m →
+    ∀ {m e s : Nat} {C : B}, (r.outcome P).Outage k k m e → s + k ≤ m →
       (∀ i, s < i → i ≤ m → (r.outcome P).AllVoteFor i C) → ∀ j > s, j ≤ N → m ≤ N →
         (∀ i, e ≤ i → i < j → r.Good P.toCount i) →
           OutageSlot P r f justified enough j C := by
@@ -322,7 +322,7 @@ theorem outage_reads (hk : 2 ≤ k) (hc : 2 ≤ c) {enough : B → Set V → Pro
       (r.at v t).known.chains ⊆ (r.at v (4 * N + 6)).known.chains)
     (few : ∀ s ≤ N, 2 * (r.others s).ncard < (committee s).ncard)
     (some : ∀ s, 0 < (committee s).ncard) {m e s : Nat} {C : B} (O : r.outcome.Outage k k m e)
-    (hsm : s + k + 1 ≤ m) (hC : r.outcome.AllVoteFor s C) {j : Nat} (hj : s < j) (hjN : j ≤ N)
+    (hsm : s + k ≤ m) (hC : r.outcome.AllVoteFor s C) {j : Nat} (hj : s < j) (hjN : j ≤ N)
     (hmN : m ≤ N) (hg : ∀ i, e ≤ i → i < j → r.outcome.good i) :
     r.outcome.AllVoteFor j C ∧ (r.outcome.onTime j → Seen r j C) := by
   obtain ⟨runs, ref, -⟩ := nodesRun V B k c committee x r _ _ hk hc hx h hq

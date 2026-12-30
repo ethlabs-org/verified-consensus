@@ -16,8 +16,7 @@ public section
 /-! # The certified statements from the layers
 
 `goldilocksCorrect` and `epbsCorrect` prove the certified statements `GoldilocksCorrect` and
-`EpbsCorrect` word for word. Nothing here is certified: it shows how far the layers could replace
-the proofs of the library.
+`EpbsCorrect` word for word, and `Solution` takes them from here.
 
 * **What holds on every run** (`AlwaysCorrect`) comes from the library, `goldilocks_always` and
   `epbs_always`. These proofs stay: they also cover forged signatures, and the levels say nothing
