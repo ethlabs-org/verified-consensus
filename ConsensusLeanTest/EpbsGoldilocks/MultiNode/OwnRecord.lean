@@ -1,7 +1,9 @@
 module
-public import ConsensusLeanTest.EpbsGoldilocks.MultiNode.Inv
+public import ConsensusLeanTest.EpbsGoldilocks.MultiNode.Frames
+public import ConsensusLeanTest.EpbsGoldilocks.RunKit.AC
 public import ConsensusLeanTest.EpbsGoldilocks.RunKit.Store
 public import ConsensusLean.Instances.EpbsGoldilocks.Lemmas.FutureSlot
+public import ConsensusLean.Lemmas.Model.Objects
 
 @[expose] public section
 
@@ -39,6 +41,8 @@ Byzantine:
 namespace Consensus.EpbsGoldilocks.MultiNode.OwnRecord
 
 open Goldilocks Model Kit
+
+noncomputable abbrev Loc := Family.Local ep2 pub2
 
 /-! ## Store and node lemmas -/
 

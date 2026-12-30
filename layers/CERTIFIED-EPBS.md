@@ -27,7 +27,7 @@ outage (`usersAgree` in `Slots/EpbsAgreeProof`). This is not certified either.
 **In the slot of an honest proposer both committees vote for it**: ready voters for its block, and ready members of the
 payload committee YES for its payload, if that is out in time. If that committee is good too, every ready user has the
 payload on its confirmed chain 10 delays after the slot starts (`honestSlots` in `Slots/EpbsHonestSlotProof`). This is not
-certified.
+certified ("proved, no example").
 
 The certified statement is `EpbsCorrect` in `ConsensusLean/Instances/EpbsGoldilocks/Statements/Correct`, with its regimes
 in `ConsensusLean/Spec/Correct`. This note changes nothing there.

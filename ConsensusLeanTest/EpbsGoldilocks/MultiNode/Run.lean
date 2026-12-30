@@ -1,16 +1,14 @@
 module
 public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Economics
-public import ConsensusLean.Lemmas.Model.Canonical.Events
 
 @[expose] public section
 
-/-! # The two-node run: parameters and the base run
+/-! # Two validators: parameters and a run without events
 
 Two validators (`V = Fin 2`, keys `k0` and `k1`), `Δ = 1`, both awake and honest throughout,
 horizon `5`. Key `k0` holds every committee seat and proposes every slot; key `k1` is the only
-one whose collateral covers a bid, and the only eager builder. The base run has no events; the run
-of the witness (`MultiNode/Stages`) adds its events with `withEvents`. The hash is an injection, so
-no collision is observed. -/
+one whose collateral covers a bid, and the only eager builder. The tests of `MultiNode/` evaluate
+one node's handlers at these parameters. The hash is an injection. -/
 
 namespace Consensus.EpbsGoldilocks.MultiNode
 
@@ -52,8 +50,6 @@ def k0 : Fin pub2.n := ⟨0, by decide⟩
 
 def k1 : Fin pub2.n := ⟨1, by decide⟩
 
-theorem k0_ne_k1 : k0 ≠ k1 := by decide
-
 /-- Key `0` holds every seat and proposes. -/
 noncomputable def sel2 : Role → Finset (Fin pub2.n)
   | .c1 _ | .ptc _ | .proposer _ => {k0}
@@ -77,32 +73,5 @@ noncomputable def base2 : Run F2 env2 where
   submit _ _ := []
   relay _ _ := []
   hash := hash2
-
-theorem fin2_cases (v : V2) : v = 0 ∨ v = 1 := by revert v; decide
-
-theorem ownKey_zero : base2.ownKey 0 = k0 := rfl
-
-theorem ownKey_one : base2.ownKey 1 = k1 := rfl
-
-theorem sel_univ {r : Role} (h : r = .builder ∨ r = .fg ∨ r = .localDuty) (k : Fin pub2.n) :
-    k ∈ base2.sel r := by
-  rcases h with rfl | rfl | rfl <;> exact Finset.mem_univ k
-
-theorem sel_valid : base2.SelValid := by
-  intro r
-  change (selection ep2 2 r).Admits (sel2 r)
-  cases r <;> simp only [SelSpec.Admits, selection, ep2, sel2] <;> rfl
-
-theorem mempool_nil (v : V2) (t : Time) : mempool base2.inbox v t = [] := by
-  unfold mempool
-  split
-  · rfl
-  · simp [Run.inbox, base2]
-
-/-- The tick of node `v` at time `t`. -/
-noncomputable def tk (v : V2) (t : Nat) : Event V2 P2.Object := .tick v (t : Int)
-
-/-- The two ticks of time `t`. -/
-noncomputable def ticks (t : Nat) : List (Event V2 P2.Object) := [tk 0 t, tk 1 t]
 
 end Consensus.EpbsGoldilocks.MultiNode

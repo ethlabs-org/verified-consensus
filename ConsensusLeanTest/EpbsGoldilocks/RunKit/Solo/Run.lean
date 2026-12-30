@@ -7,9 +7,7 @@ public import ConsensusLean.Instances.EpbsGoldilocks.Milestones.Statements.Econo
 
 `SoloRun`: a run in which one node ticks at every time from `0` to `last` and nothing else happens.
 The node holds the seats it needs up to its proposal at time `4` (slot `1`) and proposes nothing
-after it. `RunKit/Solo` proves for every such run that the node proposes `B1` at time `4`, releases
-the envelope binding it and keeps the invariant `Inv` to the end (`run_facts`, `inv_cut`,
-`released_envelope`). The runs of `Singleton/` and `MultiNode/LongRun/` are instances. -/
+after it. `RunKit/Solo/Frames` describes its FG stores. The run of `Singleton/` is an instance. -/
 
 namespace Consensus.EpbsGoldilocks
 

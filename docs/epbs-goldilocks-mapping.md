@@ -35,6 +35,8 @@ ready at the cutoff and awake and AC-joined throughout the closed window ending 
 The window is [ts(s+1), ts(s+1)+2Δ]. AC-joined means no restart or a last restart at or before the
 previous slot's start. The earlier confirmed read occurs strictly before the cutoff.
 
+Proved, no example: G2, and what G1 and G3 say about reads after the FG drain.
+
 G1 does not establish retained viability or FG finality. G4(b) makes no payload promise for
 the external block itself. At slot s the beacon can confirm the status of its **parent**; its own
 status cannot confirm in s. G5 concerns payload receipt at the reader or proposer, not a

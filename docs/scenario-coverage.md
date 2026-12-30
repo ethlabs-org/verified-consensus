@@ -73,7 +73,7 @@ These theorems break one condition and show what goes wrong. "Run" means a run o
 
 A reader of the proofs finds beside many lemma files a test that meets their conditions together; the mapping pages mark
 some lemmas as "proved, no example". `Goldilocks/FG`, `FGStore` and `Frame` do this for finality,
-`Goldilocks/AC` for the available chain, `Goldilocks/Compose`, `Run`, `Regimes` and `Healing` for whole nodes, and `EpbsGoldilocks/MultiNode` for two ePBS nodes with an outside builder. Many
+`Goldilocks/AC` for the available chain, `Goldilocks/Compose`, `Run`, `Regimes` and `Healing` for whole nodes, and `EpbsGoldilocks/MultiNode` for single steps of an ePBS node. Many
 use one validator and no faults: they show that the conditions fit together, not that they hold under attack.
 `Goldilocks/Run/Faulty.lean` (`faulty_run`) has one faulty validator among four, and it is silent.
 

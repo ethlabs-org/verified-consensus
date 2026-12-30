@@ -1,5 +1,5 @@
 module
-public import ConsensusLeanTest.EpbsGoldilocks.MultiNode.Released
+public import ConsensusLean.Instances.EpbsGoldilocks.Spec.AC
 public import ConsensusLean.Instances.Goldilocks.Milestones.Spec.Run.Growing.Model
 
 public section
@@ -8,7 +8,7 @@ public section
 
 The engine signs the builder's offer outside the AC interface, but the receiver's AC processes it as
 a message. In a `Growing.LocalRun` an honest signer's message comes from its own AC, so no honest
-builder's bid can arrive. Both theorems assume that every validator is honest; they say nothing
+builder's bid can arrive. The theorem assumes that every validator is honest; it says nothing
 about a run with a faulty builder. -/
 
 namespace Consensus.EpbsGoldilocks.MultiNode
@@ -69,26 +69,6 @@ theorem no_bid_call_in_all_honest_localRun
   refine step_no_bid (tr.state (sg (.bid b)) j).ac ℓ.frame (tr.time j)
     (sg (.bid b)) ℓ.call b e ?_ hb
   rwa [hs]
-
-/-- The valid collision-free eager run has a bid delivery, but its all-honest node trace
-cannot contain the corresponding AC message call. -/
-theorem eager_bid_obstructs_faithful_localRun :
-    (epbsSystem ep2 V2).Valid R2 ∧ ¬ (epbsSystem ep2 V2).Excuse R2 ∧
-    oBidE ∈ run2.releasesAt 5 ∧ run2.events[6]? = some (.deliver 0 oBidE 2) ∧
-    ¬ ∃ (tr : RunTrace ac2) (proposer : Nat → Fin pub2.n)
-        (dg : Digest (List (FG.Att pub2.n)) (Header pub2.n))
-        (sg : Message pub2.n → Fin pub2.n) (ini : Fin pub2.n → State pub2.n),
-      Growing.LocalRun proposer dg (fun t => {k | run2.point.HonestAt (run2.key k) t}) sg tr ini ∧
-        ∃ i, tr.MsgCallAt k0 i (.bid bid1) := by
-  refine ⟨run2_valid, run2_noExcuse, oBid_released, e6 restC, ?_⟩
-  rintro ⟨tr, proposer, dg, sg, ini, h, i, hi⟩
-  have he : (fun t => {k | run2.point.HonestAt (run2.key k) t}) =
-      (fun (_ : Time) => (Set.univ : Set (Fin pub2.n))) := by
-    funext t
-    ext k
-    exact ⟨fun _ => Set.mem_univ _, fun _ => honest2 _ _⟩
-  have hr := congrArg (fun H => Growing.LocalRun proposer dg H sg tr ini) he
-  exact no_bid_call_in_all_honest_localRun tr proposer dg sg ini (hr.mp h) k0 i bid1 hi
 
 end Consensus.EpbsGoldilocks.MultiNode
 

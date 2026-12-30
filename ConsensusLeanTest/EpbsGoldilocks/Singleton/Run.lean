@@ -8,7 +8,7 @@ import ConsensusLean.Lemmas.Model.Accepted
 
 One validator (`V = Fin 1`), `Δ = 1`, every seat its own, awake and honest throughout, horizon
 `5`. The run is its ticks at `0, …, 5`: nothing is delivered and nothing is submitted. The hash
-is an injection, so no collision is observed. `run1_valid`, `run1_noExcuse`. -/
+is an injection. The run is valid (`run1_valid`). -/
 
 namespace Consensus.EpbsGoldilocks.Singleton
 
@@ -27,9 +27,6 @@ noncomputable abbrev P1 := protoOf F1 env1
 /-- An injective hash. -/
 noncomputable def hash1 : Wire.Item (Model.pubOf env1).n → Nat :=
   (Countable.exists_injective_nat (Wire.Item (Model.pubOf env1).n)).choose
-
-theorem hash1_injective : Function.Injective hash1 :=
-  (Countable.exists_injective_nat (Wire.Item (Model.pubOf env1).n)).choose_spec
 
 /-- The tick of time `t`. -/
 noncomputable def ev (t : Nat) : Event V1 P1.Object := .tick 0 (t : Int)
@@ -104,9 +101,5 @@ theorem run1_structural : run1.StructuralValid where
 theorem run1_valid : run1.ExecutionValid :=
   run1_structural.valid_of_unforgeable (run1.unforgeable_iff.mpr fun _ _ _ _ h =>
     absurd h no_deliver)
-
-theorem run1_noExcuse : ¬ (epbsSystem ep1 V1).Excuse R1 := by
-  rintro ⟨x, y, hxy, -, -, h⟩
-  exact hxy (hash1_injective h)
 
 end Consensus.EpbsGoldilocks.Singleton

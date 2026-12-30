@@ -17,14 +17,11 @@ Spec's proposer walk `AC.walk … true` at slot `3`, for any AC parameters.
 * `walk_without_envelope_binds_empty` (control): `B` alone, no envelope released. FULL is not in
   the domain, so the walk stops at `(B, EMPTY)`; the header binds EMPTY and does not extend
   `(B, FULL)`.
-* The premise set of the replaced statement has no instance (`laterProposal_premises_unsat` in
-  `MultiNode.Bundles`).
 
 Open: these are walk-level, not run-level. The run-level witnesses (one validator over three
 slots: `B` self-built and released, a slot-2 PTC YES, `D` binding `B` FULL and the slot-3
 proposal on `D`; and the never-release control) need per-tick invariants for HEAD and PTC votes on
-`(B, FULL)`, locks and FG attestations through slot `3` that no current kit provides (an estimated
-3–6k lines each); they belong with the multi-slot Healthy kit. -/
+`(B, FULL)`, locks and FG attestations through slot `3` that no current kit provides. -/
 
 namespace Consensus.EpbsGoldilocks.Test.LaterProposalWalk
 
