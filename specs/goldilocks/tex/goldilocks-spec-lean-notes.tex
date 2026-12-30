@@ -127,12 +127,10 @@ difference is a vote whose head is a strict ancestor of~$\Sigma.F$.  Such
 a vote supports no block of $\Fr.\tree$ and opposes no block of a locked
 chain, so no score, walk, confirmation or unlocking changes at this node.
 Item~(h) gives the one effect on a message.
-(g) The Lean model keeps the fast-confirmed set as a store field
-(\texttt{fastWrite}).  This form has no such field: the fast bit of a lock
+(g) The Lean model keeps the fast-confirmed set as a store field.  This form has no such field: the fast bit of a lock
 marks the lock of a fast or optimistic confirmation (item~P5 of
 Section~\ref{sec:fast-path}).  The block $\mathit{fg\_confirmed}$ of this form is
-the \emph{source} of the Lean model (\texttt{actionSourceFG} and the
-source names of the claims); the name changed to avoid the FFG meaning of
+the \emph{source} of the Lean model and of its claims; the name changed to avoid the FFG meaning of
 source.
 
 \paragraph{Other representation.}
@@ -150,20 +148,19 @@ A vote received after the $t_s+2\Delta$ freeze can still grow the head
 without confirming, and so without writing a lock that would anchor a deep
 candidate; no rule depends on this.
 This form has continuous time and stamps an object with its receipt
-time; the Lean model stamps it with the time of the last tick
-(\texttt{State.now}).  They agree while the node is awake: every stamp
+time; the Lean model stamps it with the time of the last tick.  They agree while the node is awake: every stamp
 test is a strict comparison with a public time~$c$, all public times are
 multiples of~$\Delta$, and an awake node runs a tick at each of them, so
 the receipt time is below~$c$ exactly when the last tick time is.  An
 asleep node runs no tick (item~(k)), so the agreement needs one more rule
-in the Lean port: a restart sets \texttt{now} to the exact wake time~$w$.
+in the Lean port: a restart sets this stamp time to the exact wake time~$w$.
 Then an object received at a time $x$ before the next tick has the stamp
 $w$, and no public time lies in $(w,x]$, so $w<c$ exactly when $x<c$.
 Without that rule, the objects delivered at the wake would get the stamp
 of the last tick before the sleep and could count as early support.  The
 same exact time is $\AC.\restartTime$; a time rounded down to the last
 tick can pass the join test $\AC.\restartTime\leq t_{\slot(t)-1}$ wrongly.
-The Lean model keeps the explicit cutoff \texttt{lateVotes} (stamp below
+The Lean model keeps an explicit cutoff for late votes (stamp below
 the gate time) in the confirmation update; this form reads the whole
 pool, which is the same set because the tick runs before the objects of
 its time.
@@ -192,7 +189,7 @@ it carries, and this form does not.
 (k) \emph{Sleep and restart.}  In the Lean model an asleep node still
 receives objects and runs its ticks and handlers; it only runs no duty
 and sends nothing.  A Lean restart keeps only~$\Lambda$ and the clock:
-\texttt{now} keeps the time of the last tick.  The sleep port replaces that with the exact wake time (see the stamp
+the stamp time stays that of the last tick.  The sleep port replaces that with the exact wake time (see the stamp
 rule above).  In this form an asleep node receives nothing and runs no tick, and
 a node that wakes restarts.  The restart keeps~$\Lambda$, $\Sigma$, the
 clock, the locks and the record, and it resets the rest of~$\AC$.  A
@@ -302,7 +299,7 @@ them (\texttt{ConsensusLean/Instances/Goldilocks/Spec}; for the locks of P5,
   $\delta_{\mathrm t}\geq x+c_F+k_F$ in place of
   $\delta_{\mathrm t}=2R$.  The old Lean transition justifies at every target
   quorum, its consumption invariant (I7) says so, and its window test
-  \texttt{progReady} can cross a blocked target quorum before the timeout.
+  can cross a blocked target quorum before the timeout.
   None of the claims of Section~\ref{sec:continuation-claims}, and no finality
   claim of the old Lean model, covers this item.  The Lean model of this
   repository has it: its justification test (\texttt{justifies}) asks at such
@@ -358,8 +355,8 @@ count at~$\Fr.F$ is the number of equivocators, not zero.
   transferred honest support, with no renewed lock, exists outside this
   repository, with named premises (source service from slot~$j$, batch service, honest votes of
   half of the committee in each slot, the voting path).  It can reuse the
-  patterns of \texttt{healing\_first\_transfer\_fast} and
-  \texttt{healing\_next\_transfer\_core}; the optimistic first transfer is
+  patterns of the first and the next transfer in the healing proofs of the old
+  Lean model; the optimistic first transfer is
   new.
 \item \emph{Source age.}  From slot $\slot(\tau)+3$ on, every source is a
   fast lock whose confirmation was written after~$\tau$.  The model must
@@ -383,16 +380,15 @@ For $B\preceq S_x(T)$ at an honest reader, replace its old budget by
 \]
 Assume full-run synchrony with acceptance relay, $\mathrm{GST}\leq b_1$,
 and $h_t>a$ for $b_1\leq t\leq\mathrm{horizon}$.  Participation is not
-required in $[b_0,b_1)$.  There is no \textsf{FinalitySlashableBound}
-premise.  For every honest~$y$ and $b_0\leq t\leq\mathrm{horizon}$,
+required in $[b_0,b_1)$.  There is no premise that bounds
+the slashable validators.  For every honest~$y$ and $b_0\leq t\leq\mathrm{horizon}$,
 \[
  B\preceq S_y(t),\qquad B\preceq\mathrm{stable}_y(t),\qquad
  B\preceq\mathrm{confirmed}_y(t),\qquad B\parallel F_y(t).
 \]
-\textsf{OutageContinuationClaim} is proved in the old Lean model.  The old budget
+This claim is proved in the old Lean model.  The old budget
 $b_1-b_0\leq\min(\eta,L)$ does not suffice for this continuation:
-the old Lean model has a counterexample
-(\texttt{OutageAfterWindowCounterexample}).
+the old Lean model has a counterexample.
 
 \paragraph{Weak continuation and corruption growth.}
 Set $\delta_{\mathrm t}=2R$.  A strong healing prefix with
@@ -411,13 +407,12 @@ validator has the same ordered local events, inputs, and awake values
 through the inclusive endpoint~$T_F$.  Keep full-run synchrony,
 acceptance relay, and original pending receipt deadlines.  Require
 $2a<n$ at handover and $a<h_t$ after~$T_F$, so corruption can reach
-$\lfloor(n-1)/2\rfloor$.  Keep \textsf{FinalitySlashableBound} for
+$\lfloor(n-1)/2\rfloor$.  Keep the bound on slashable validators for
 all relevant carrier chains, including historical rows.  The companion
 gives the same safety, inclusion, and conditional joint growth for
 retained honest validators.  Its event index is computed in each run;
-the gate and seed stay fixed.  \textsf{WeakContinuationGrowthClaim}
-is proved in the old Lean model.
-\texttt{nvGrowth\_complete} is the non-vacuity witness.
+the gate and seed stay fixed.  This companion
+is proved in the old Lean model, with a run that meets its premises.
 
 \paragraph{Proof errata.}
 The P3 source-FG frame statement requires
@@ -427,6 +422,6 @@ Frame conclusions use the store and exact-FG frame premises and cover
 every contest witness.  The tail proof also covers mixed finality
 states: relay the finalized head and its certificate rows to the
 terminal proposer, then use window retention and row selection.
-The old Lean model closes this case through \textsf{TailKernelClaim\_W}.
+The old Lean model closes this case.
 
 \end{document}

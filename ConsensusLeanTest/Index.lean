@@ -29,6 +29,16 @@ public import ConsensusLeanLayers.Slots.EpbsIncluded
 public import ConsensusLeanLayers.Slots.EpbsIncludes
 public import ConsensusLeanLayers.Slots.SleepyInclusion
 public import ConsensusLeanLayers.Slots.TodayRunContinues
+public import ConsensusLeanTest.Goldilocks.Healing.Statements
+public import ConsensusLeanLayers.Slots.TodayRunSigns
+public import ConsensusLeanLayers.Slots.TodayRunRecord
+public import ConsensusLeanLayers.Slots.TodayRunOutput
+public import ConsensusLeanLayers.Slots.TodayRunFinalProof
+public import ConsensusLeanLayers.Slots.TodayRunCorrect
+public import ConsensusLeanLayers.Optimistic.Rule
+public import ConsensusLeanLayers.Optimistic.NodesLevel
+public import ConsensusLeanLayers.Check.TodayEngine
+public import ConsensusLeanLayers.Chain.Claims
 
 /-! # Name index
 
@@ -43,7 +53,7 @@ Kept here: the endpoint theorems, every theorem of the rejecting-test files
 (`Problem`, `Network`, `Regimes`, `CorrectProtocol`, `Continuation`, `Leaks`, `Vacuity`), the
 names cited by `Gaps`, and every name cited by
 the docs that check.sh step 12 checks against this file (`doc_name_files` in
-`scripts/boundaries.toml`). -/
+`scripts/boundaries.toml`, and the papers `specs/**/*.tex`). -/
 
 /-! ## Endpoints -/
 
@@ -937,3 +947,89 @@ example := ``Consensus.Layers.Slots.TodayRun.service_inclusion
 example := ``Consensus.Layers.Slots.TodayRun.healed_inclusion_stock
 example := ``Consensus.Layers.Slots.EpbsRun.UsersAgree
 example := ``Consensus.Layers.Slots.EpbsRun.usersAgree
+
+-- The papers of `specs/`
+example := ``Consensus.Accountable
+example := ``Consensus.AlwaysCorrect
+example := ``Consensus.AlwaysRun.finalMonotone
+example := ``Consensus.AlwaysRun.nested
+example := ``Consensus.AlwaysRun.nonFraming
+example := ``Consensus.CommLog.PSync
+example := ``Consensus.CommLog.SyncUntil
+example := ``Consensus.CorrectProtocol
+example := ``Consensus.EnvPoint.Ready
+example := ``Consensus.Goldilocks.AC.ACParams.deepDepth
+example := ``Consensus.Goldilocks.AC.acBase
+example := ``Consensus.Goldilocks.AC.callOK_retains
+example := ``Consensus.Goldilocks.AC.frame_mem_of_between
+example := ``Consensus.Goldilocks.AC.toFGCandidates
+example := ``Consensus.Goldilocks.AC.toFG_source
+example := ``Consensus.Goldilocks.AC.viableAncestor_self
+example := ``Consensus.Goldilocks.AC.viableAncestor_spec
+example := ``Consensus.Goldilocks.Anc.antisymm
+example := ``Consensus.Goldilocks.Anc.total
+example := ``Consensus.Goldilocks.AsChainShape.Out.confirmed
+example := ``Consensus.Goldilocks.AsChainShape.Out.finalized
+example := ``Consensus.Goldilocks.AsChainShape.Setup.vote
+example := ``Consensus.Goldilocks.Compose.Growing.CommitteeFacts
+example := ``Consensus.Goldilocks.Compose.Growing.honest_blocks_coherent
+example := ``Consensus.Goldilocks.Compose.ac_projection
+example := ``Consensus.Goldilocks.Compose.event_order
+example := ``Consensus.Goldilocks.Compose.fg_projection
+example := ``Consensus.Goldilocks.Compose.ready_implies_joined
+example := ``Consensus.Goldilocks.ContractAssumptions.fgSlots
+example := ``Consensus.Goldilocks.FG.FGParams.finalization_meets_crossing
+example := ``Consensus.Goldilocks.FG.QuorumStep.justifies
+example := ``Consensus.Goldilocks.FG.Record.finalityPair
+example := ``Consensus.Goldilocks.FG.Record.heightPair
+example := ``Consensus.Goldilocks.FG.Record.permits
+example := ``Consensus.Goldilocks.FG.Record.timeout
+example := ``Consensus.Goldilocks.FG.e1
+example := ``Consensus.Goldilocks.Frame.ancestorCandidate_of_anc
+example := ``Consensus.Goldilocks.GoldilocksRunWith.genesis_root_ok
+example := ``Consensus.Goldilocks.Growing.LocalRunWith.proposerCredential
+example := ``Consensus.Goldilocks.Healing.Test.T_heal_closed_form
+example := ``Consensus.Goldilocks.Regimes.Growing.final_accountable
+example := ``Consensus.Goldilocks.Simulation.conflicts_iff
+example := ``Consensus.Goldilocks.Store.Growing.coverage
+example := ``Consensus.Goldilocks.Store.Growing.crossing
+example := ``Consensus.Goldilocks.Store.Growing.previousHeightJustified_entry
+example := ``Consensus.Goldilocks.Store.Growing.previousHeightNotJustified_entry
+example := ``Consensus.Goldilocks.Store.cache_acceptance
+example := ``Consensus.Goldilocks.Store.quorum_free_entries
+example := ``Consensus.Goldilocks.Trace.awake
+example := ``Consensus.Goldilocks.goldilocks_always
+example := ``Consensus.Goldilocks.goldilocks_finalAccountable
+example := ``Consensus.HealthyCorrect
+example := ``Consensus.HealthyRun.healedSafe
+example := ``Consensus.HealthyRun.healthyLive
+example := ``Consensus.Layers.Chain.Outcome.Safe
+example := ``Consensus.Layers.Chain.Outcome.Survives
+example := ``Consensus.Layers.Chain.Quick.Safe
+example := ``Consensus.Layers.Optimistic.FinalStays
+example := ``Consensus.Layers.Slots.TodayRun.engineClaims
+example := ``Consensus.Layers.Slots.TodayRun.engineComplete
+example := ``Consensus.Layers.Slots.TodayRun.enginePersists
+example := ``Consensus.Layers.Slots.TodayRun.engineSleepyLive
+example := ``Consensus.Layers.Slots.TodayRun.engineSleepySafe
+example := ``Consensus.Layers.Slots.TodayRun.outputsRead
+example := ``Consensus.Layers.Slots.TodayRun.record_at
+example := ``Consensus.Layers.Slots.TodayRun.signedByRules
+example := ``Consensus.Layers.Slots.goldilocksRegimesOccur
+example := ``Consensus.LedOn
+example := ``Consensus.Model.Run.HashCollision
+example := ``Consensus.Params.OptimalFaultTolerance
+example := ``Consensus.ProtocolBlocks.Compose.compose_interface_statements
+example := ``Consensus.ProtocolBlocks.Compose.compose_node_statements
+example := ``Consensus.ProtocolBlocks.FG.fg_safety
+example := ``Consensus.ProtocolBlocks.Store.Growing.fg_store_trace
+example := ``Consensus.ProtocolBlocks.Store.fg_store_local
+example := ``Consensus.Shape.ChainShape.durable
+example := ``Consensus.Shape.ShapeClaimsAt.outputValid
+example := ``Consensus.SleepyCorrect
+example := ``Consensus.SleepyRun.persists
+example := ``Consensus.SleepyRun.sleepyLive
+example := ``Consensus.SleepyRun.sleepySafe
+example := ``Consensus.System.Excuse
+example := ``Consensus.System.HoldsAlways
+example := ``Consensus.System.prog

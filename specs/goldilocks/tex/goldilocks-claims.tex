@@ -71,7 +71,7 @@ ported; its proofs are blueprints where the evidence lines cite them.
 
 \paragraph{Decisions.}  D1: every bound is re-derived for
 this protocol as a formula of its parameters; the property shapes of
-the Lean \texttt{GoldilocksTarget} are kept.  D2: finality liveness
+the archived Lean target (\S\ref{sec:l2}) are kept.  D2: finality liveness
 keeps the contract's progress form; the good-window theorem
 is an extra, and the target's final rows follow from it by a corollary.  D3:
 the model is the whole protocol, fast path included; fast arming is a later
@@ -134,21 +134,16 @@ are stated in \S\ref{sec:certified-rows}, and its numbers in
 \S\ref{sec:obligations}.  The proof of its sleepy and healthy
 guarantees goes through the layered model (consensus-lean
 \texttt{layers/CERTIFIED.md}).  It is not proved
-through the node statements R.3--R.6 and does not depend on O.1 or OC: the
-pre-foundation baseline (\texttt{GoldilocksTarget},
-\texttt{GoldilocksExtraAt}) and the node statements of R.3--R.6, with their
-own premises and constants, were archived unproved (consensus-lean
-\texttt{archive/consensus-lean-baseline},
-\texttt{archive/consensus-lean-regimes}).  Of their target rows,
-\texttt{healedSafe} and \texttt{healthyLive} (R.3, both outputs, with
-its corollary \texttt{confirmed\_txLive\_healed}), \texttt{healthyLive}
-(final; R.4, with \texttt{finalized\_txLive}) and \texttt{persists} (R.5)
+through the node statements R.3--R.6 and does not depend on O.1 or OC: an
+earlier Lean target (the \emph{archived target}) and the node statements of
+R.3--R.6, with their own premises and constants, were archived unproved, and
+neither is in this repository.  Of their target rows,
+\texttt{healedSafe} and \texttt{healthyLive} (R.3, both outputs),
+\texttt{healthyLive} (final; R.4) and \texttt{persists} (R.5)
 are certified, as rows 5, 6 and 9 of \S\ref{sec:certified-rows}, with the
-endpoint's premises and numbers; \texttt{includeHealed},
-\texttt{growHealed}, \texttt{finalFirst}, \texttt{finalRecur},
-\texttt{liveDC}, \texttt{outageWindow} and \texttt{outage\_final\_compatible}
-are not, and R.6 has no certified row.  So the references below to
-\texttt{GoldilocksTarget} (Decisions D1, D2, layer L3, \S\ref{sec:l2}) name
+endpoint's premises and numbers; \S\ref{sec:l2} lists the rows that are
+not, and R.6 has no certified row.  So the references below to the
+archived target (Decisions D1, D2, \S\ref{sec:l2}) name
 the row shapes, not a live statement.  The Lean status of every node outside the lock nodes, with the
 formal premises and read points where they differ from the statements here,
 is in \S\ref{sec:lean-status}.
@@ -171,10 +166,9 @@ proof may cite, and no others.  The layers are:
   interface requirements of composition \S``The available chain'' and the
   proposal payload (A0.6, A0.9).
 \item[L2, regimes:] the claims, one per target row (ids \textsf{R}).
-\item[L3, assembly:] the Lean obligations endpoint (ids \textsf{T};
-  \S\ref{sec:obligations}), whose \texttt{ShapeObligations} contains the shape claims;
-  done in consensus-lean.  The former \texttt{GoldilocksExtraAt} is retired
-  with the baseline.
+\item[L3, assembly:] the certified headline (ids \textsf{T};
+  \S\ref{sec:obligations}, \S\ref{sec:certified-rows}), proved in
+  consensus-lean through the layered model.
 \end{description}
 \emph{Components and modules.}  The FG and the AC share no state
 (composition \S``State''): they meet at the block, at the frame
@@ -225,7 +219,7 @@ AC (interface and Goldilocks AC, over frames) & F.1, A0.1--A0.9 & A1.1--A1.5, A1
 Node & C0.1, C0.3, C0.4, C0.5, the restart half of C0.2 & ---\\
 Run & F.4, F.5 (run) & C1.1 (Persist), C1.2, C1.3, A1.6, A1.7 (Service), R.*, O.1\\
 Simulation & --- & G1.5; the engine simulates the node (C0.4 kept)\\
-Healing & --- & HS.0--HS.5 (\S\ref{sec:healing-service}); H.1, H.2 (AC, over driven AC traces), H.2 (run), HR.1, HR.2 (FG store level), HR.3, HR.4, H.3, H.4 (\S\ref{sec:healing-top}); earlier names \texttt{Producer(A)} (now HS.5), F1 (HR.1), F2 (HR.2), F3 and F4 ($=\mathsf{Reset}(z)$, restated by time at $a_z$: HR.4), F5 (H.2 (run) and H.3), A6 (H.1, H.2; in runs H.2 (run))\\
+Healing & --- & HS.0--HS.5 (\S\ref{sec:healing-service}); H.1, H.2 (AC, over driven AC traces), H.2 (run), HR.1, HR.2 (FG store level), HR.3, HR.4, H.3, H.4 (\S\ref{sec:healing-top}); earlier names $\mathsf{Producer}(A)$ (now HS.5), F1 (HR.1), F2 (HR.2), F3 and F4 ($=\mathsf{Reset}(z)$, restated by time at $a_z$: HR.4), F5 (H.2 (run) and H.3), A6 (H.1, H.2; in runs H.2 (run))\\
 \hline
 \end{tabular}
 \caption{Claims nodes by module.  G1.5 binds the evidence to the instance's
@@ -242,8 +236,9 @@ them; a proof task starts only when the statements of its uses are fixed.
 note of the protocol text; the notes marked (29eb7209) are those of
 goldilocks-spec.tex and shared/fg.tex at commit 29eb7209 of this folder,
 which the current protocol text no longer carries), an old proof for the round model
-(the earlier round-model protocol text, its blueprint and the old Lean
-\texttt{FGSAClaims}, none of them in this repository), or
+(the earlier round-model protocol text, its blueprint and its Lean
+claims, none of them in this repository; below, ``the old Lean'' and ``the
+old blueprint''), or
 none.  Old proofs are for a different protocol: they give the argument's shape,
 not a proof of the node.  (4) The \emph{Task} line sizes the node's proof: S (a short
 proof), M (a longer proof), L (to be split further before
@@ -311,7 +306,7 @@ declare a vote that its validator never signed.  The Lean run records
 (\texttt{GoldilocksRun}, its growing and family forms, and the honest-object
 facts \texttt{AC.HonestObjects}) therefore no longer carry a fact about the
 votes of a block (the earlier carried-vote unforgeability), and
-\texttt{Growing.CommitteeFacts} no longer has the premise \texttt{hFrame} that
+\texttt{Growing.CommitteeFacts} no longer has the premise that
 the blocks of a frame declare only committee members: their antecedents are
 broader, and the records give their users less.  A run has finitely many events in every bounded
 interval of time.  Write $h_t$ for the number of honest validators that are
@@ -350,8 +345,8 @@ acceptance relay across a wake or every transport obligation of the engine.
 Each claim takes some of these premises.  The right column names the
 consensus-lean notion that the instance must match, and the bridge obligation
 when they are not equal (``obligation''~$N$ is item~$N$ of the migration
-list of the archived baseline, \texttt{Statements/Baseline.lean} under
-\texttt{archive/consensus-lean-baseline} at consensus-lean \texttt{79cdddc8}).
+list of the archived target, which this repository keeps only in its history,
+at commit 79cdddc8).
 The certified headline's own forms of $\mathsf{Sleepy}$, $\mathsf{Healthy}$
 and $\mathsf{Outage}$, with growing faults, look-aheads and committee
 clauses, are in \S\ref{sec:certified-rows}.
@@ -392,7 +387,7 @@ $\mathsf{GST}(g)$ & $\mathsf{Sync}[g,\infty)$, and an object sent before~$g$
   is processed as if sent at~$g$ (for its deadline only, $\max(g,w_y)+\Delta$,
   or $+\Delta_F$ for an attestation: blocks and AC messages must still be
   processed at or after their real send time; for attestations an earlier
-  processing counts) & \texttt{PSync g} (check)\\
+  processing counts) & \texttt{PSync} at~$g$ (check)\\
 $\mathsf{Sleepy}$ & $\mathsf{Sync}[0,\infty)$ and $f<h_t$ at every
   $t\in\{t_s,\ t_s+\Delta,\ t_s+2\Delta : s\geq0\}$ (the protocol's ``Fault bound''~(29eb7209), with $h$ read
   as awake and joined) &
@@ -408,8 +403,9 @@ $\mathsf{Outage}(T,b_0,b_1)$ & synchrony before~$b_0$, GST $b_1$, the
   endpoint's form and numbers: \S\ref{sec:obligations},
   \S\ref{sec:certified-rows})\\
 $\mathsf{Weak}$ & healthy up to the heal point, sleepy after it &
-  no live Lean notion (the archived \texttt{WeakPremise}, obligation~10,
-  went with R.6; the endpoint has no weak row)\\
+  \texttt{Handover}, the premise of \texttt{GoldilocksContinues}, which is
+  proved but not certified; the endpoint has no weak row (the archived form,
+  obligation~10, went with R.6)\\
 $\mathsf{NoColl}$ & no two distinct objects with one digest occur in the run &
   the hash-collision excuse \texttt{Model.Run.HashCollision} (the
   system's \texttt{Excuse}); obligation~8 (F-7)\\
@@ -419,18 +415,17 @@ $\mathsf{Catch}(\kappa)$ & accepted-old-block catch-up
   $\Sigma.F$ at $\bar g+\kappa$ it extends, with its needed ancestry & none
   for an abstract node run:
   \texttt{PSync} alone gives delivery, not acceptance (bridge B1; with the
-  forwarding rule see \S\ref{sec:healing-top}); on the engine's
-  canonical simulation \texttt{catchRun\_of\_psync\_at} gives
-  $\mathsf{Catch}(2\Delta)$ from a valid execution, $\mathsf{NoColl}$,
-  \texttt{PSync} and every honest node awake from $\max(g,0)$\\
+  forwarding rule see \S\ref{sec:healing-top}).  \texttt{Healing.CatchRun}
+  states it over a run; no theorem of this repository derives it for
+  Goldilocks\\
 $\mathsf{GenRoot}$ & the genesis block's root is the digest of its contents
   (otherwise an honest proposal on genesis can be refused); a premise of
   C0.3 and C0.5 (c) (any AC), A1.7, the HS shared premises and H.2 (run),
   here and in the Lean (except A1.7, which takes it from the run); in the
   Lean it is also a field of every Goldilocks
-  run (\texttt{GoldilocksRun.genesis\_root\_ok}), so every run statement has
+  run (\texttt{GoldilocksRunWith.genesis\_root\_ok}), so every run statement has
   it &
-  \texttt{genesis.RootOk}\\
+  \texttt{Block.RootOk} of genesis\\
 $\mathsf{Prop}(G_{\mathrm p})$, $\mathsf{Prop}^{+}(G_{\mathrm p})$ & an honest
   proposer (resp.\ ready proposal) in every window $[t,t+G_{\mathrm p}]$ from
   $\bar g$ (\S\ref{sec:healing-top}) & the contract's progress premise
@@ -524,7 +519,7 @@ chain of its block.}
 {none}{old ROOT-DIGEST-2; consensus-lean hash lifting (\texttt{Lemmas/Model}).}{S.}
 
 \dagnode{F.4}{Ready implies joined (D4)}{Assume the instance's sampled
-\texttt{awake v u} (consensus-lean time is an integer) means awake throughout
+\texttt{awake} of~$v$ at~$u$ (consensus-lean time is an integer) means awake throughout
 $(u-1,u]$, and a node awake at~$0$ has not restarted.  If a validator is honest
 and awake on $[\max(0,t-c-1),t]$ (consensus-lean \texttt{Ready} at catch-up~$c$)
 with $c+1\geq8\Delta$, then it is awake and joined at~$t$; in particular at
@@ -705,8 +700,8 @@ its $(h_j,J)$ below $\sigma_e.h$; then the finality pair of every honest
 attestation is below its height pair, so the client needs no clearing test
 and E1 of an attestation against itself never fires.}
 {none}{fg.tex \S Validator client, \S Slashing conditions
-(lock-first $\fname{height\_pair}$, set record); old
-\texttt{HonestNeverSlashedClaim}, \texttt{ClientSafety} (blueprint only).}{M.  Purely about
+(lock-first $\fname{height\_pair}$, set record); the old Lean and the old
+blueprint.}{M.  Purely about
 $\fname{create\_attestation}$ and $\fname{record\_attestation}$: a good first
 Lean task.}
 
@@ -833,13 +828,13 @@ order and future-slot rejection in C0.4 (C0.3).}
 \dagnode{C0.1}{Three tips on one chain}{At every honest node and time,
 $\Sigma.F\preceq\fname{ac\_confirmed}\preceq\fname{ac\_head}$.  Target:
 \texttt{nested} (finalized $\preceq$ confirmed, \texttt{HoldsAlways}).}
-{A0.6, C0.5}{composition \S The available chain, last paragraph; old
-\texttt{OutputNestingClaim}.}{S.}
+{A0.6, C0.5}{composition \S The available chain, last paragraph; the old
+Lean.}{S.}
 
 \dagnode{C0.2}{Finalized monotone}{At an honest node, $\Sigma.F$ at $t'$
 extends $\Sigma.F$ at $t\leq t'$, also across restarts.  Target:
 \texttt{finalMonotone}.}
-{G0.3}{old \texttt{FinalizedMonotonicityRestartClaim}; composition \S``State'' (a
+{G0.3}{the old Lean; composition \S``State'' (a
 restart keeps~$\Sigma$).}{S.  Two halves: $\Sigma.F$
 moves only forward along the trajectory of $\Sigma$ (G0.3, an FG store fact),
 and a restart keeps $\Sigma$ (a node fact).}
@@ -898,7 +893,7 @@ that the AC receives from $\fname{ac\_on\_block}$ was accepted by the FG: it is
 not of a future slot, its full parent is held, and it passed
 $\fname{state\_transition}$, with its slot's proposer and a parent of smaller
 slot (in the Lean model the slot's proposer is not a node check but the
-authenticated run law, \texttt{LocalRun.proposerCredential} for a delivered
+authenticated run law, \texttt{LocalRunWith.proposerCredential} for a delivered
 block, and, for the own block, the node's \texttt{Node.Proposes} check (it
 proposes only in a slot whose proposer it is), \texttt{docs/decisions.md}
 \S``Goldilocks model choices''; composition \S``Node'': $\fname{ac\_on\_block}$ runs only after
@@ -932,27 +927,28 @@ validators each signed an attestation on the chain of $\sigma_1$ with finality
 pair $(j,T)$ and an attestation on the chain of $\sigma_2$ whose height pair is
 at height~$j$ and names $E^{(2)}_j\neq T$ (as a target vote or a timeout);
 each such pair is slashable by E1, which compares roots.}
-{G0.2 (c), (f), (g), G1.1, F.3}{FG \S Slashing conditions; old
-\texttt{PureAccountableClaim}.}{S.  Proof: $E^{(2)}_j=T$ would put $T$ on the
+{G0.2 (c), (f), (g), G1.1, F.3}{FG \S Slashing conditions; the old
+Lean.}{S.  Proof: $E^{(2)}_j=T$ would put $T$ on the
 second chain.}
 
 \dagnode{G1.3}{Accountable safety}{Assume $\mathsf{NoColl}$.  If two finalized blocks $F_1,F_2$ of
 accepted states conflict, then at least $2q-n$ validators are slashable in the
 attestations included on the two chains.  Target:
 \texttt{finalAccountable} (with the evidence binding of G1.5).}
-{G1.2, G0.2 (a), (c), F.3}{old \texttt{WholeRunAccountableClaim}.}{S.  Take $F_1$
+{G1.2, G0.2 (a), (c), F.3}{the old Lean.}{S.  Take $F_1$
 at the lower finalized height $j$; the other chain finalized at height
 $\geq j$, so its state height exceeds~$j$.}
 
 \dagnode{G1.4}{Finalized safety}{Assume $\mathsf{NoColl}$ and unforgeable
 signatures.  If $f<2q-n$, no two honest nodes ever hold
-conflicting finalized tips.  Target: \texttt{finalized\_safe\_below\_third}.}
-{G1.3, G0.5, G0.3, F.3}{old \texttt{FinalizedSafetyClaim}.}{S.  Run level: an FG
+conflicting finalized tips.  Target: finalized safety below a third
+(\texttt{FinalizedSafe}).}
+{G1.3, G0.5, G0.3, F.3}{the old Lean.}{S.  Run level: an FG
 store node over FG traces (honest caches, honest signers).}
 
 \dagnode{G1.5}{Evidence binding}{The slashable pairs of G1.3 are among the
 attestations included on the chains held by the two readers, taken together, and the Lean \texttt{conflicts} of the instance is
-E1/E2.  Target: \texttt{nonFraming}, \texttt{finalized\_accountable}.}
+E1/E2.  Target: \texttt{nonFraming}, \texttt{finalAccountable}.}
 {G1.3, G0.5}{migration obligation~7.}{S.  Stated with the
 refinement, which defines \texttt{conflicts}.}
 
@@ -960,7 +956,7 @@ The liveness nodes G1.6--G1.9 are \emph{FG service lemmas}: they are about
 one chain and the FG transition, under premises on the attestations that reach it.
 That the AC and the network supply those premises, or that an accepted
 retained chain (retained: kept in the viable trees of honest nodes, the
-paper predicate \texttt{JointRet}) has
+paper predicate $\mathsf{JointRet}$) has
 already justified the entry early (and, at an entry whose previous height is justified,
 finalized its predecessor through the gate), is the composition node C1.2
 (outcome service).  The FG lemmas keep their literal $\mathsf{GW}$ hypotheses
@@ -1080,7 +1076,7 @@ must be defined by time, the first public time $a_z$ at which an honest attestat
 the new height is signed, with $T_0<a_z$ and every attestation signed at~$a_z$ covered
 (several honest nodes can sign such attestations in their ticks at~$a_z$, in any order).}
 {G0.2, G0.3, G0.7, G1.1, F.3}{the gate only removes justifications;
-old \texttt{CleanCut}; a paper proof of \textsf{Reset}$(z)$ (not in this
+the clean cut of the old Lean; a paper proof of \textsf{Reset}$(z)$ (not in this
 repository).}{M.}
 
 \subsection{Available chain}
@@ -1141,8 +1137,8 @@ before its fast test at $t_s+6\Delta$, and a vote that $y$'s two-vote cap
 refused leaves two forwarded votes of its validator (composition
 \S``Model''; without that forwarding, an $n=5$ instance
 breaks this node).)}
-{A0.3, A0.4, A0.6, A0.8, A1.1, G0.4 (frame), G0.3 (frame)}{blueprint \texttt{21-healing}
-(\texttt{healing\_first\_transfer\_fast}); \texttt{02-clean}.}{M.}
+{A0.3, A0.4, A0.6, A0.8, A1.1, G0.4 (frame), G0.3 (frame)}{the old blueprint, on
+clean runs and on healing (the first transfer of a fast confirmation).}{M.}
 
 \dagnode{A1.3}{Next transfer (step)}{Let $y$ be an honest node that casts its
 slot-$(m+1)$ vote at~$\tau$.  If every honest vote of slot~$m$ extends~$B$, the
@@ -1152,8 +1148,8 @@ $f<h_\tau$, $\mathsf{Sync}[t_m,\tau]$, at that vote $B$ is in $y$'s viable
 voter block tree or $B\preceq$ $y$'s $\fcroot$, and every honest slot-$(m+1)$
 vote that precedes $y$'s vote extends~$B$, then $y$'s vote extends~$B$.
 (Every slot-$m$ vote precedes every slot-$(m+1)$ vote.)}
-{A0.3, A0.4, A0.8, A1.1, G0.4 (frame), G0.3 (frame)}{blueprint \texttt{21-healing}
-(\texttt{healing\_next\_transfer\_core}); AC \S Node actions ``Why the FG can
+{A0.3, A0.4, A0.8, A1.1, G0.4 (frame), G0.3 (frame)}{the old blueprint, on
+healing (the next transfer); AC \S Node actions ``Why the FG can
 take every confirmation''~(29eb7209).}{M.}
 
 \dagnode{A1.4}{Optimistic is fast (step)}{Let an honest joined node confirm $B$
@@ -1200,8 +1196,8 @@ participation bound: $C$ has a strict majority of $X$'s participants, (c) and
 participants, and the child towards~$C$ then has a strict majority of $y$'s
 voters and the greatest score; a slot-$(s+1)$ child has no slot-$s$
 supporters.)}
-{A0.1, A0.3, A0.4, A0.8, G0.4 (frame), G0.3 (frame)}{Goldfish's vote-transfer argument; blueprint
-\texttt{02-clean}.}{M.}
+{A0.1, A0.3, A0.4, A0.8, G0.4 (frame), G0.3 (frame)}{Goldfish's vote-transfer argument; the old
+blueprint, on clean runs.}{M.}
 
 \dagnode{A1.9}{Source compatibility after the cut (step)}{Let an honest joined
 node write a fast lock of slot~$s$ on~$B$ with counted set~$S$.  Assume
@@ -1313,10 +1309,9 @@ empty attestation hypothesis.  (iii) for $\mathcal X_{s'}$ is the union
 of these steps.  (i) at a vote of slot~$s'$:
 the voter's $\fcroot$ is $\Sigma.F$, compatible with~$B$ by (K0) and G1.10 (c)
 at that vote (G0.3); then (K2) and G0.4 (frame), G0.4 (height).}
-{A1.2, A1.3, A1.4, A1.9, G1.10, G0.2, G0.3, G0.4 (frame), G0.4 (height), A0.1, A0.4, F.3, G0.1 (store), C0.4, C0.5, F.5 (run)}{old
-\texttt{FrameClaimNext}, \texttt{SourceDisciplineClaim},
-\texttt{HeadReachesLoClaim}, \texttt{CleanCut}, \texttt{CleanHistory};
-blueprint \texttt{01}, \texttt{02} (\texttt{fj.frame.v4}); lean notes ``New
+{A1.2, A1.3, A1.4, A1.9, G1.10, G0.2, G0.3, G0.4 (frame), G0.4 (height), A0.1, A0.4, F.3, G0.1 (store), C0.4, C0.5, F.5 (run)}{the old
+Lean (the next frame, the sources, the heads, the clean cut and the clean
+history) and the old blueprint; lean notes ``New
 contracts: Recent source, next vote''.  The old proofs are for
 one FG action per round and no gate.}{L: the join of the step lemmas
 (A1.2--A1.4, A1.9, G1.10), which can be proved in parallel; the join itself
@@ -1334,7 +1329,7 @@ at height $h\geq H_z+1$, and, when $E$'s previous height is justified, with pred
 $\geq H_z+1$ (so $h\geq H_z+2$; paper lemma BA); and
 (retained ready inclusion) some slot of $I(E,0,k_F)$ has an honest ready
 proposal whose parent extends~$P$, or extends an accepted retained chain that
-has already justified~$E$ (the AC service premise \texttt{ACService}).
+has already justified~$E$ (the AC service premise).
 \emph{Conclusion.}  Such an entry gets \emph{outcome service} by the deadline of its
 window $I(E,0,k_F)$: the end of its last slot $u+\cF+k_F$, strictly before
 $t_{u+\cF+k_F+1}$ (not that slot's start), with the same carrier conclusion in both branches (the
@@ -1375,7 +1370,7 @@ counterexample is claimed).}
 HR.3, HR.4, HS.2, HS.3}{paper arguments (not in this repository): emission
 timing, the AC service premise, the clean slow transfer and the lemmas BA, RN
 and RU; all paper only.}{L.  Statement fixed; its proof is conditional on HR.4
-(JointRet and the high records), the paper lemmas RN/RU and the clean slow
+($\mathsf{JointRet}$ and the high records), the paper lemmas RN/RU and the clean slow
 transfer, retained
 ready inclusion, and the regime premises.  The proof shape's ``clean fast
 origins follow HR.4'' does not hold for every clean-label fast lock: a
@@ -1425,7 +1420,7 @@ in the hard sweep against $L+\Delta$ up to $737\Delta$; coverage held from
 $\bar g$ in every sweep run.}{L.  Statement fixed;
 conditional on C1.2 (including its open high-or-seed-ancestor split), the
 old-entry crossing by $t_s+L_{\mathrm{old}}$ (a paper argument, conditional on
-the clean slow transfer and JointRet/RN; not a node), HR.5,
+the clean slow transfer and $\mathsf{JointRet}$/RN; not a node), HR.5,
 and the uniform pattern; the uniform-pattern wait is a conditional paper
 assembly, not a complete proof from the
 regime premises; the original-stored source provenance and the exact carrier
@@ -1447,7 +1442,7 @@ $\mathsf{Sleepy}$ the records come from results with no fast lock: their
 transfer is A1.8, which needs no participation bound; its premise~(b) (no
 conflicting live lock at a voter) cannot come from unlocking under low
 participation and must be carried by A1.6's own induction from time~$0$.}
-{A0.5, C1.1, A1.8}{Statements.lean \S3, note on the newer spec.}{M; recheck the
+{A0.5, C1.1, A1.8}{a note of the old Lean on the newer spec.}{M; recheck the
 statement against reachable states first.}
 
 \dagnode{A1.7}{Inclusion}{Under $\mathsf{Sleepy}$, $\mathsf{NoColl}$ and
@@ -1457,8 +1452,8 @@ is awake and joined at $t\geq t_s+6\Delta$ (at $t_s+6\Delta$ itself, after its
 tick, so that the update of slot~$s$ has run) and was awake and joined at
 $t_s+6\Delta$ with no restart since.  (A node that joins later sees~$P$ only
 from its own first update of a slot $\geq s$.)}
-{A1.6, C1.1}{blueprint \texttt{03-p1-inclusion}; old
-\texttt{CleanInclusionClaim}.}{L.}
+{A1.6, C1.1}{the old blueprint and the old Lean, on
+inclusion in clean runs.}{L.}
 
 \section{Healing: phase service}\label{sec:healing-service}
 
@@ -1476,8 +1471,8 @@ those downstream nodes discharges an HS premise; and no HS node's own final
 conclusion discharges that node's viability or source premises inside its
 proof (only facts about strictly earlier events, by the induction, may).  DAG
 acyclicity checks the first safeguard; the second is a rule for the proofs.  HS.5 is the service input to
-the phase geometry and \texttt{Producer(A)}; the finite phase-coordinate
-(two-promotion) lemma belongs to \texttt{Producer(A)}'s uses, not to HS.5.
+the phase geometry and $\mathsf{Producer}(A)$; the finite phase-coordinate
+(two-promotion) lemma belongs to $\mathsf{Producer}(A)$'s uses, not to HS.5.
 Not discharged here: the reset retention (source-comparability) induction
 needed for F3/F4, good-window recurrence, the chosen-entry F5/A6 obligation
 across phase changes, C1.2, C1.3 and O.1.
@@ -1485,8 +1480,7 @@ across phase changes, C1.2, C1.3 and O.1.
 \emph{Shared premises.}  Every HS node quantifies over the reachable
 composed-node run (Spec/Run), not over arbitrary AC states or frames.  Assume
 the stock calendar and release schedule (every honest tick may sign, and
-every attestation is published at its signing; the Lean structure
-\texttt{Healing.HSShared} does not carry this premise),
+every attestation is published at its signing),
 $\mathsf{NoColl}$, $\mathsf{GenRoot}$, unforgeable signatures, persistent honest client records,
 finite event prefixes, $\mathsf{Healthy}(g)$ with
 $g=\max(\mathrm{GST},0)$, no honest restart after~$g$, and strict acceptance
@@ -1661,7 +1655,7 @@ G1.2, C0.3, C0.4, C0.5}{paper proof (not in this repository), with the two-heigh
 branch and its source and write-label classification; the P1/P2 proof is
 part of this node's evidence.}{M.}
 
-\dagnode{HS.5}{Attestation delivery, inclusion and PhaseService assembly}{Under the shared
+\dagnode{HS.5}{Attestation delivery, inclusion and $\mathsf{PhaseService}$ assembly}{Under the shared
 premises, for the witness $(s,h,E,W,v)$ of HS.4 let
 $b=\max(v+\Delta_F,\ t_{E.\slot+\delta_{\mathrm t}})+G+\Delta$.  Every matching
 attestation chosen in HS.4 is on the retained parent chain or in every honest
@@ -1869,8 +1863,8 @@ and the head extends~$P$.)}
 {F.1, F.3, F.5 (schema), A0.1, A0.3, A0.4, A0.5, A0.6, A0.7, A0.8, A1.2,
 A1.3, A1.4, A1.8, G0.3 (frame), G0.4 (frame)}
 {paper proof (not in this repository; with $\mathsf{Catch}$ explicit, no
-growth, and the G-free form); old plain-SA Lean \texttt{recovered\_from\_engine},
-\texttt{fast\_source\_permanent\_support}.}
+growth, and the G-free form); the old Lean of plain SA (not in this
+repository).}
 {M.  Proved on paper.  The driven-trace domain excludes
 blocks that the composed node refuses; the proof assumes it.  The
 drain arithmetic gives the threshold
@@ -2063,7 +2057,7 @@ need not hold at~$a_z$.}
 {HR.1, G1.10, G1.2, G0.2, G0.3, G0.4 (height), G0.5, A0.4, A1.2, A1.3, A1.4,
 A1.5, C0.4, C0.5, F.5 (run)}
 {paper proofs (not in this repository) of R4, R5, the first-time tick lemma,
-HBoot, JointRet, the high records and the base case.}
+HBoot, $\mathsf{JointRet}$, the high records and the base case.}
 {M.  (R1)--(R4) are paper results.}
 
 \dagnode{HR.5}{Cache acceptance after the reset}{A run node (G1.9 (b) at
@@ -2127,7 +2121,7 @@ regular write, with an explicit bound on the supporting head's slot; delayed
 admissions use chronological source provenance.  It covers the (P1)--(P3)
 assembly, not only the pending-regular admission join.  It is not a Lean proof, nor
 an independent certification of the imported suppliers.  The stronger
-all-read installed-record/RecRet result stays separate and is not a premise of
+all-read installed-record/$\mathsf{RecRet}$ result stays separate and is not a premise of
 (c)'s exact $\mathsf{Inv}$/$\mathsf{Geo}$ conclusion.  The open parts in
 their first form:
 (c1) Time scope: every protected block of a label
@@ -2140,7 +2134,7 @@ raw selected block.  It must also be extended from votes to every event.
 The conditional duty join (a paper argument, not in this repository) covers raw slow targets through RN.  It
 gives every honest ready proposal from $R=t_{\slot(a_z)+2k+5}$ a unanimous
 batch, and by its $+6\Delta$ update a surviving fast write or a retained
-justified-crossing chain.  That result is conditional on JointRet, the
+justified-crossing chain.  That result is conditional on $\mathsf{JointRet}$, the
 high-record lemmas and the regime premises.  It is a per-duty conclusion,
 not the all-event $\mathsf{Inv}$, and citing it does not close (c2).
 (c3) $\mathsf{Geo}$ inside a settled phase, from HS.1: the floor and the
@@ -2186,10 +2180,10 @@ the height, and $\mathsf{Geo}$ fails at
 slots that a frontier rise splits.  The candidate source for both premises is
 the conditional duty join.  For honest \emph{ready} proposals from
 $R\leq a_z+(8k+20)\Delta$, it gives the unanimous batch, conditional on
-JointRet, the high-record lemmas and the regime premises.}
+$\mathsf{JointRet}$, the high-record lemmas and the regime premises.}
 
 The settled-phase restriction is not a claim that all proposals stay in one
-phase.  In the formal $n=1$ tick witness (\texttt{ConsensusLeanTest/Goldilocks/Runs/OneValidator/Run}),
+phase.  In an $n=1$ tick witness (once a Lean test, no longer in this repository),
 own acceptance raises the global honest frontier between proposal and vote;
 the bridge's $\mathsf{Geo}$ part is vacuous there, and $\mathsf{Geo}$ itself
 fails from slot~4.  This does not show general vacuity: two finite simulator
@@ -2206,35 +2200,47 @@ separate recovery obligation; the settled-phase restriction is unchanged.
 \section{L2: regime theorems (skeleton)}\label{sec:l2}
 
 \begin{sloppypar}
-The obligations target is the endpoint of \S\ref{sec:obligations}, proved in
-Lean.  The rows certified by the headline are stated in \S\ref{sec:certified-rows}.
+What is proved in Lean is the certified headline, with the numbers of
+\S\ref{sec:obligations}.  Its rows are stated in \S\ref{sec:certified-rows}.
 The table below lists one node per row of the archived
-\texttt{GoldilocksTarget}.  R.2, R.7 and R.8 are live node statements,
-proved in Lean; R.1 is retired as a node statement, and its finite form is a
-proved lemma (\S\ref{sec:lean-status}).  The node statements of
-R.3--R.6 (marked~$\dagger$) were archived unproved (consensus-lean
-\texttt{archive/consensus-lean-regimes}), with their own premises and
-constants.  Of their target rows, \texttt{healedSafe} and \texttt{healthyLive} (R.3, both outputs, with
-its corollary \texttt{confirmed\_txLive\_healed}), \texttt{healthyLive}
-(final; R.4, with \texttt{finalized\_txLive}) and \texttt{persists} (R.5)
+target.  R.2, R.7 and R.8 are live node statements,
+proved in Lean; R.1 is retired as a node statement, and its safety is the
+certified row~7 (\S\ref{sec:lean-status}).  The node statements of
+R.3--R.6 (marked~$\dagger$) were archived unproved, with their own premises and
+constants, and are not in this repository.  Of their target rows,
+\texttt{healedSafe} and \texttt{healthyLive} (R.3, both outputs),
+\texttt{healthyLive} (final; R.4) and \texttt{persists} (R.5)
 are certified, as rows 5, 6 and 9 of \S\ref{sec:certified-rows}, with the
-endpoint's premises and numbers; \texttt{includeHealed},
-\texttt{growHealed}, \texttt{finalFirst}, \texttt{finalRecur},
-\texttt{liveDC}, \texttt{outageWindow} and \texttt{outage\_final\_compatible}
-are not, and R.6 has no certified row (the fields
-\texttt{healedSafe}, \texttt{healthyLive} and \texttt{persists} of
-\texttt{Behaviour}, through \texttt{ShapeObligations.correct}).  The
-certified rows are not proved through
+endpoint's premises and numbers (the fields
+\texttt{HealthyRun.healedSafe}, \texttt{HealthyRun.healthyLive} and
+\texttt{SleepyRun.persists}).  Their other rows are not certified:
+\begin{itemize}[itemsep=0pt,topsep=2pt]
+\item R.3: inclusion and growth of blocks after healing.  Inclusion is proved
+  in the layered model, under the endpoint's premises
+  (\texttt{healed\_inclusion\_stock}, \texttt{Slots/SleepyInclusion}); growth
+  of blocks is not stated in this repository.
+\item R.4: the first new finalized block, a new one in every later period, and
+  finality of every confirmed read a fixed time later.  None of the three is
+  stated in this repository; row~5 says it of transactions.
+\item R.5: what a read inside the outage keeps, and compatibility of finality
+  with the protected read.  Neither is stated for the ledgers that users read.
+  In the layered model both are part of what \texttt{engineClaims} proves of
+  slots (\texttt{Outcome.Survives}, \texttt{Optimistic.FinalStays}).
+\item R.6: no certified row.  \texttt{GoldilocksContinues}, proved in the layered
+  model and not certified, takes its place: healing guarantees that continue
+  when validators fall asleep afterwards.
+\end{itemize}
+The certified rows are not proved through
 the archived node statements, the paper obligation OC or O.1, so the
 paragraphs below about R.3--R.6 and OC record the archived route, not open
-obligations of the endpoint and not gaps in the certified rows.
+parts of the headline and not gaps in the certified rows.
 \end{sloppypar}
 
-\subsection{The obligations endpoint}\label{sec:obligations}
+\subsection{The endpoint's numbers}\label{sec:obligations}
 
 \begin{sloppypar}
 The numbers of the certified headline, for every setup and every assumption set, are those of the contract
-\texttt{goldilocksContract A (contract\_coefficients S A)}, which this file calls the endpoint.  Every number is a
+\texttt{goldilocksContract} at the coefficients \texttt{contract\_coefficients}, which this file calls the endpoint.  Every number is a
 coefficient of~$\Delta$, the node and engine delay alike ($\Delta_p=\Delta_e$);
 all are fixed before the run, but heal and latency depend on the contract's
 outer gap~$X$, the index of its progress requirement.  The assumption set
@@ -2246,7 +2252,7 @@ $R\in\mathbb{N}$: for every public configuration, validator~$y$ and time
 $t\geq0$, there is a time~$t'$ with $t\leq t'\leq t+R\Delta$ and
 $\mathsf{release}(y,t')=\mathrm{true}$.  Set $F=4c-6$ and
 $c'=\lceil(6+F+R+G)/4\rceil$.  The timeout must satisfy
-$2c'\leq\delta_{\mathrm t}$ and $6\leq\delta_{\mathrm t}$; the endpoint and headline hold at every vote binding (\S\ref{sec:model}).
+$2c'\leq\delta_{\mathrm t}$ and $6\leq\delta_{\mathrm t}$; the headline holds at every vote binding (\S\ref{sec:model}).
 With the always-allow calendar and schedule and $G=R=0$, $c'=c$ and the
 stock numbers return.
 \end{sloppypar}
@@ -2427,7 +2433,9 @@ $t'\in[\max(\tau,a)+\Delta+\ell,\mathit{horizon}]$.
 \end{enumerate}
 \begin{sloppypar}
 The older definition \texttt{CorrectProtocol} (consensus-lean
-\texttt{Milestones/CorrectProtocol}), which the proof goes through, also
+\texttt{Milestones/CorrectProtocol}) is about systems of runs.  The certified
+proof does not go through it, and no theorem of this repository says that
+Goldilocks satisfies it.  It also
 requires adequacy (every environment has a valid run
 with no collision, and prefixes of valid runs are valid runs) and, with at
 least five validators, realizability: every regime has such a run, at
@@ -2448,13 +2456,16 @@ forged or two items with one hash are seen, and says of each guarantee whether
 it then still holds.  \texttt{GoldilocksRegimesOccur} certifies that its
 regimes occur.
 
-\emph{Evidence.}  For rows 5, 6 and 9 the evidence is the Lean
-proof (\texttt{Obligations.Growing.meetsObligations\_growing} with
-\texttt{ShapeObligations.correct}); there is no paper proof in this
-repository, and the archived R.3--R.5 node statements and OC are not its
-route.  Row~1 is proved from slashing protection
-(\texttt{GuardIdleAlways}, proved by \texttt{Simulation.guardIdle}
-from G0.5) and also maps to R.7.  Rows 2--4, 7 and 8 map to R.7, R.8, R.1 and R.2
+\emph{Evidence.}  The evidence is the Lean proof of the headline
+(\texttt{goldilocksCorrect}, \texttt{Slots/Certified}).  Rows 5 and 6 come from
+\texttt{engineComplete}, and rows 7, 8 and 9 from \texttt{engineSleepySafe},
+\texttt{engineSleepyLive} and \texttt{enginePersists}, all in the layered
+model; there is no paper proof in this
+repository, and the archived R.3--R.5 node statements and OC are not their
+route.  Rows 1--4 come from \texttt{goldilocks\_always} and
+\texttt{goldilocks\_finalAccountable}: row~1 from slashing protection
+(\texttt{Simulation.guardIdle}, from G0.5).  Row~1 also maps to R.7, and
+rows 2--4, 7 and 8 map to R.7, R.8, R.1 and R.2
 (\S\ref{sec:lean-status}).
 \end{sloppypar}
 
@@ -2464,48 +2475,43 @@ from G0.5) and also maps to R.7.  Rows 2--4, 7 and 8 map to R.7, R.8, R.1 and R.
 \hline
 Node & Target rows & Uses & Evidence\\
 \hline
-R.1 & \texttt{sleepySafe}, \texttt{confirmed\_safe\_sleepy(\_prefix)} (the
-  prefix form is now the generic \texttt{Consensus.CorrectProtocol.\allowbreak sleepySafe\_prefix} at the
+R.1 & \texttt{sleepySafe}, also for a run cut at a time~$b$ (the generic
+  \texttt{CutShort}: a valid run cut at~$b$ is a valid run with the same
+  reads up to~$b$; at the
   endpoint's catch-up~$12$, not R.1's node statement at $12\Delta-1$) &
-  A1.2, A1.3, A1.4, A1.6, C1.1, F.4 & blueprint 02\\
-R.2 & \texttt{sleepyLive}, \texttt{includeSleepy}, \texttt{growSleepy},
-  \texttt{confirmed\_txLive\_sleepy} & A1.7, F.4 & blueprint 03\\
+  A1.2, A1.3, A1.4, A1.6, C1.1, F.4 & the old blueprint\\
+R.2 & \texttt{sleepyLive}, and inclusion and growth of blocks in a sleepy run
+  & A1.7, F.4 & the old blueprint\\
 OI & none (internal; below) & R.2, A0.3, A1.4 & ---\\
 R.3$^\dagger$ & \texttt{healedSafe}, \texttt{healthyLive} (available),
-  \texttt{includeHealed}, \texttt{growHealed},
-  \texttt{confirmed\_txLive\_healed} & R.1, R.2, C1.1, H.4; heal point (D1) &
-  blueprint 21\\
-R.4$^\dagger$ & \texttt{finalFirst}, \texttt{finalRecur}, \texttt{liveDC},
-  \texttt{healthyLive} (final), \texttt{finalized\_txLive} & C1.3, G1.9,
+  and inclusion and growth of blocks after healing & R.1, R.2, C1.1, H.4; heal point (D1) &
+  the old blueprint\\
+R.4$^\dagger$ & \texttt{healthyLive} (final), the first and every later new
+  finalized block, and finality of every confirmed read & C1.3, G1.9,
   R.3, and O.1's target (below; the archived route) & paper arguments (not in this repository)\\
-R.5$^\dagger$ & \texttt{persists}, \texttt{outageWindow},
-  \texttt{outage\_final\_compatible} & A1.2, A1.3, C1.1; (V) with
-  $(4k-2)\Delta$; the outage continuation OC (below; the archived route) & old
-  \texttt{OutageContinuationClaim} (round model, not this node)\\
-R.6$^\dagger$ & \texttt{weakSafe}, \texttt{weakInclude},
-  \texttt{weakGrow} & R.1--R.3 & old \texttt{WeakContinuation*}\\
+R.5$^\dagger$ & \texttt{persists}, the reads inside the outage, and
+  compatibility of finality & A1.2, A1.3, C1.1; (V) with
+  $(4k-2)\Delta$; the outage continuation OC (below; the archived route) & the
+  old Lean (round model, not this node)\\
+R.6$^\dagger$ & safety, inclusion and growth in the weak continuation
+  & R.1--R.3 & the old Lean\\
 R.7 & \texttt{finalAccountable}, \texttt{nonFraming},
-  \texttt{finalized\_safe\_below\_third} & G1.3--G1.5 & old finality claims\\
+  finalized safety below a third (\texttt{FinalizedSafe}) & G1.3--G1.5 & the old Lean\\
 R.8 & \texttt{nested}, \texttt{finalMonotone}, \texttt{outputValid} & C0.1,
   C0.2, F.2, F.3 & ---\\
 \hline
 \end{longtable}
 \begin{sloppypar}
 \noindent$^\dagger$ Archived node statement.  Of the target rows of R.3--R.6,
-\texttt{healedSafe} and \texttt{healthyLive} (R.3, both outputs, with
-its corollary \texttt{confirmed\_txLive\_healed}), \texttt{healthyLive}
-(final; R.4, with \texttt{finalized\_txLive}) and \texttt{persists} (R.5)
-are certified, as rows 5, 6 and 9 of \S\ref{sec:certified-rows}, with the
-endpoint's premises and numbers; \texttt{includeHealed},
-\texttt{growHealed}, \texttt{finalFirst}, \texttt{finalRecur},
-\texttt{liveDC}, \texttt{outageWindow} and \texttt{outage\_final\_compatible}
-are not, and R.6 has no certified row; the certified ones are not proved through the uses listed
+\texttt{healedSafe}, \texttt{healthyLive} and \texttt{persists}
+are certified, and the others are not (the list at the start of \S\ref{sec:l2});
+the certified ones are not proved through the uses listed
 here.
 \end{sloppypar}
 
 \begin{sloppypar}
 \emph{OI (optimistic inclusion).}  An internal result on confirmation speed,
-not a target row, outside the challenge, the solution and the obligations.
+not a target row, outside the challenge and the solution.
 In R.2's setting (a growing-fault run from the committee start of a slot
 dictionary~$K$, with its committee facts and committee support, under
 $\mathsf{Sleepy}$ with look-ahead $5\Delta$), with the optimistic switch on:
@@ -2520,7 +2526,10 @@ $t\geq t_p+2\Delta$; R.2 gives $t_p+6\Delta$.  Counting members honest only
 at $t_p+\Delta$ is not enough: a member corrupted just after $t_p+\Delta$ can
 have two adversarial votes reach the reader before its honest one, which
 admission then refuses.  Lean: \texttt{early\_inclusion} in the layered model
-(\texttt{Slots/EarlyInclusion}).
+(\texttt{Slots/EarlyInclusion}), which counts the members awake from $t_{p-1}$ to
+$t_p+\Delta$ and honest up to $t_p+7\Delta$, and whose reader is awake from
+$t_{p-1}$ to $t_p+2\Delta$; that the votes of slot~$p$ have head~$P$ is proved there,
+not assumed.
 \end{sloppypar}
 
 History, for the archived R.3: it was also open at the post-cut transfer of the available record: an unmoved
@@ -2528,13 +2537,13 @@ or deeper $\AC.\latestConfirmed$ against the fast origins after the cut needs it
 own argument, because A1.6 is stated under $\mathsf{Sleepy}$ from time~$0$ and
 does not apply directly to a dirty suffix.
 Open for the archived R.3 node statement only: the record transfer
-(\texttt{RecRet}) after the cut; the certified healed-safety row does not
+($\mathsf{RecRet}$) after the cut; the certified healed-safety row does not
 use it.
 
-\texttt{crossNest}
-(R.3) and \texttt{weakCrossNest} (R.6) are dropped from both the target and
+Nesting across nodes (one node's finalized read below another's confirmed
+read; R.3 and R.6) is dropped from both the target and
 the regime rows, not restated with a lag.  Cross-node compatibility follows
-from \texttt{HealedSafe}/\texttt{WeakSafe} and R.8's \texttt{OutputsNested}
+from the safety rows and R.8's \texttt{OutputsNested}
 (C0.1): $F_x\preceq C_x$ and compatible $C_x,C_y$ imply compatible $F_x,C_y$.
 Lagged ancestry is not stated.  The former same-instant ancestry fails for
 this protocol: an honest proposer can finalize~$F$ when it accepts its
@@ -2560,13 +2569,13 @@ is the outage-continuation argument itself (protection by a lock through its
 lifetime under~(V)).  That argument has no paper proof for the composed
 Goldilocks node.  The evidence cited is for the old round model of Goldilocks:
 the earlier round-model protocol text (not in this repository), ``Outage
-continuation under~(V)'' (a proof sketch), and its
-companion Lean \texttt{OutageContinuationClaim} (legacy \texttt{fgsa/}, assembled
+continuation under~(V)'' (a proof sketch), and the
+theorem of the old Lean with that name (assembled
 from that model's foundation and clean-cut suppliers), under that model's
 premise set (a healthy prefix up to~$b_0$, full-run partial synchrony with
 acceptance relay and $t_{\mathrm{GST}}\leq b_1$, $h_t>a$ after~$b_1$).  Neither
 transfers to this node (its FG with loose BJ, forwarding on acceptance, the
-lock lifetime $(4k-2)\Delta$, the frame of \texttt{fg\_to\_ac}).
+lock lifetime $(4k-2)\Delta$, the frame of $\fname{fg\_to\_ac}$).
 
 \emph{Paper obligation OC (outage continuation).}  In a Goldilocks run with
 $\mathsf{Outage}(T,b_0,b_1)$ ($\mathsf{Sync}$ for the deadlines up to~$b_0$,
@@ -2587,8 +2596,8 @@ after~$b_1$, an induction over the events and scheduled head labels: a first
 head regression below~$B$ would need a justified entry above~$B$ whose carrier
 acceptance relay delivers before the next head, window retention keeps the heads
 compatible, no conflicting result or lock arises, and finality stays compatible
-with~$B$.  OC is R.5's \texttt{persists} and \texttt{outage\_final\_compatible};
-\texttt{outageWindow} is (OC1) and (OC3) up to~$b_1$.  C1.1 is not the route
+with~$B$.  OC is R.5's \texttt{persists} and the compatibility of finality;
+R.5's row on reads inside the outage is (OC1) and (OC3) up to~$b_1$.  C1.1 is not the route
 through the outage.  After~$b_1$ it is open whether (OC4) needs C1.1's
 $\mathsf{Clean}$ (K0)--(K2) for the honest confirmations written after~$b_1$,
 and so a recovery from the attestations signed during the outage, or only the old
@@ -2602,7 +2611,7 @@ without OC.
 \subsection*{O.1: recovery after GST}
 
 O.1 was the premise that the archived R.4 node statement needed; it is not
-a premise of the proved endpoint (\S\ref{sec:obligations}); the headline certifies
+a premise of the certified headline, which certifies
 finality liveness after GST under the contract's four-anchor pattern without
 it (\S\ref{sec:certified-rows}, row~5).  Its target (below) has no fixed
 statement for the contract's regime.  What is fixed is the
@@ -2659,8 +2668,8 @@ $\Sigma.F$ has state height $\geq H_z+1$.}
 (first uniform pattern after $R_*=\bar g+Z+(8k+20)\Delta$, C1.3's
 acquisition, crossing and two-window construction, CA (HR.5) and acceptance
 relay give $T_F$; $t_0=T_F+12\Delta$; (b) from the high-record lemma
-and JointRet (HR.4); (K0), (K1) from JointRet's pending-origin comparison;
-(K2) from JointRet's witness clauses and R4/R5); paper
+and $\mathsf{JointRet}$ (HR.4); (K0), (K1) from $\mathsf{JointRet}$'s pending-origin comparison;
+(K2) from $\mathsf{JointRet}$'s witness clauses and R4/R5); paper
 only.  The constants and the $T_F$/$T_{\mathrm{rec}}$ arithmetic
 pass (the last service is by $v+M^*-1$; C1.3's deadline has one slot of slack).
 Two proof clarifications: (K0) does not apply R2 backward or the pending-origin
@@ -2704,14 +2713,14 @@ the partition and slow-only-partition adversaries.  The bounds are far from
 tight in these runs.  These checks look for counterexamples and are not proofs.}
 {L.  Conditional on C1.2 (including its open high-or-seed-ancestor split), the
 old-entry crossing by $t_s+L_{\mathrm{old}}$ (a paper argument, conditional on
-the clean slow transfer and JointRet/RN; not a node), HR.5,
+the clean slow transfer and $\mathsf{JointRet}$/RN; not a node), HR.5,
 and the uniform pattern; the uniform-pattern wait is a conditional paper
 assembly, not a complete proof from the
 regime premises; the original-stored source provenance and the exact carrier
 acceptance also stay conditional.  Not the
 target below: the pattern regime is stronger than single-proposer recurrence
-($\mathsf{Prop}$, \texttt{SingleProposerRecurrence}): the alternating schedule
-satisfies those and not $\mathsf{UPat}(W,M)$ for $M\geq2$ (Status).}
+($\mathsf{Prop}$): the alternating schedule
+satisfies it and not $\mathsf{UPat}(W,M)$ for $M\geq2$ (Status).}
 
 
 \emph{Target.}  There is $T_{\mathrm{rec}}$, a function of the parameters
@@ -2743,8 +2752,8 @@ discharge any of (a)--(c).
 corollary~C (G1.8) gives a conditional upper bound after bad entries, not a
 uniform recovery bound.  The headline does not depend on O.1: the L0
 contract's final healthy liveness, with a heal point fixed before the run,
-is proved for the endpoint by another route, its four-anchor final pattern
-with the timeout $2c'\leq\delta_{\mathrm t}$, $6\leq\delta_{\mathrm t}$ (\S\ref{sec:obligations}).  The
+is proved by another route, with the contract's four-anchor final pattern
+and the timeout $2c'\leq\delta_{\mathrm t}$, $6\leq\delta_{\mathrm t}$ (\S\ref{sec:obligations}).  The
 earlier dependency (the archived R.4 node statement, and with it the headline, on O.1) is history.  O.1 stays a separate research target.
 The FG safety milestone (G0, G1.1--G1.5) does not
 depend on O.1.  A paper argument (not in this repository)
@@ -2761,12 +2770,12 @@ condition follows from $\mathsf{Sync}$ (A1.2) and is not a premise.  The
 assembly stays conditional and paper-only, and uniform~$W$ and C1.2 alone do
 not discharge O.1's target.  Eventual proposer
 recurrence alone cannot give a parameter-only $T_{\mathrm{rec}}$.  The
-assembly needs a \emph{bounded} recurrence, explicitly: consensus-lean's
-\texttt{RecPat}/\texttt{RecPatAt} (\texttt{Pure/Schedule.lean}) instantiated
+assembly needs a \emph{bounded} recurrence, explicitly: a pattern recurrence
 with a consecutive $M$-slot ready pattern, a sufficient horizon and a
 period of $p$ slots ($P=4p\Delta$) gives the conservative $W=p(g+1)$; C1.3 and node O.1 assume
-$\mathsf{UPat}$ directly, and its derivation from that instance is not a node; the weaker \texttt{SingleProposerRecurrence}
-(\texttt{V2/DCRegimes.lean}) keeps bounded individual gaps and eventual
+$\mathsf{UPat}$ directly, and its derivation from that instance is not a node (nor
+is it in Lean); a weaker single-proposer recurrence
+keeps bounded individual gaps and eventual
 $M$-recurrence with no uniform~$W$ (this refutes the implication to~$W$, not O.1, and no failing
 protocol trace is claimed).  O.1 under such a weaker regime stays open and is
 not strengthened here.  An independently repeated composed-model replay exhibits a
@@ -2804,7 +2813,7 @@ remains retained: strict parent-slot growth and proposer authentication
 exclude a pre-stretch faulty block as a later descendant of~$P$; late siblings
 are covered by the duty-retention premise, not by $r_{\mathrm{old}}$.  That crossing bound is
 a paper old-entry supplier (not in this repository), conditional on its duty
-theorem and JointRet/RN, not a consequence of $\mathsf{UPat}$ alone.  The target for the contract's regime stays
+theorem and $\mathsf{JointRet}$/RN, not a consequence of $\mathsf{UPat}$ alone.  The target for the contract's regime stays
 open: under $\mathsf{Healthy}$ with a weaker proposer premise (bounded
 single-proposer gaps, or an eventual pattern without a uniform wait), O.1 is
 neither proved nor refuted, and recovery from such a regime would be a separate
@@ -2839,13 +2848,14 @@ Node & Lean statement & Status\\
 \endhead
 F.1 (a), (c) & \texttt{AC.SlotArithmetic}, \texttt{AC.JoinedFrom},
   \texttt{AC.JoinedAwake} & proved (\texttt{acBase})\\
-F.2 & \texttt{AncAntisymm}, \texttt{AncTotal},
-  \texttt{DeepestCommonAncestor}; \texttt{Store.AcceptedTree},
-  \texttt{Store.TreeGrows} & proved (\texttt{common\_statements},
-  \texttt{fg\_store\_local})\\
-F.3 & \texttt{DigestDeterminesBlock} & proved
-  (\texttt{digest\_determines\_block}) with valid roots and equal
-  proposers, as F.3 now states\\
+F.2 & \texttt{Anc.antisymm}, \texttt{Anc.total}; \texttt{Store.AcceptedTree},
+  \texttt{Store.TreeGrows} & proved (the first two are theorems, the others by
+  \texttt{fg\_store\_local}); that two blocks have a deepest common ancestor is
+  not stated in Lean\\
+F.3 & \texttt{honest\_blocks\_coherent} & proved for the blocks that honest
+  nodes hold in a run under $\mathsf{NoColl}$: blocks with one root are equal,
+  and slots increase along parent edges; F.3 for any two blocks is not stated
+  in Lean\\
 F.4 & \texttt{Compose.ReadyImpliesJoined} & proved (\texttt{ready\_implies\_joined})\\
 F.5 (schema) & none needed: well-founded induction & ---\\
 F.5 (run) & \texttt{Compose.EventOrder}, over \texttt{Compose.RunOrder} &
@@ -2858,11 +2868,14 @@ G0.2 & \texttt{FG.ChainInvariants}, \texttt{FG.HeightStep},
   are proved (\texttt{fg\_safety}, \texttt{fg\_store\_local}); the full
   collection is not one statement, note~1\\
 G0.3 & \texttt{Store.CacheInvariants} & proved (\texttt{fg\_store\_local})\\
-G0.3 (frame), G0.4 (frame) & \texttt{FrameStatements} (\texttt{FrameStepAddsBlock},
-  \texttt{FrameRetention}, \texttt{FrameNeverReturns},
-  \texttt{FrameEntersOnce}, \texttt{ViableAncestorExists},
-  \texttt{ViableAncestorSelf}, \texttt{ViableTreeAncestorClosed},
-  \texttt{FrameParentClosed}) & proved (\texttt{frame\_statements})\\
+G0.3 (frame), G0.4 (frame) & \texttt{Store.AcceptIsFrameStep};
+  \texttt{callOK\_retains}, \texttt{frame\_mem\_of\_between};
+  \texttt{viableAncestor\_spec}, \texttt{viableAncestor\_self},
+  \texttt{Frame.ancestorCandidate\_of\_anc} & partial: proved are that an acceptance is
+  a frame step (\texttt{fg\_store\_local}), retention across one call, the tree
+  closed down to $\Fr.F$, the viable ancestor of a block and of a viable block,
+  and that an ancestor of a block of the viable tree is in it or at or below
+  $\Fr.F$; that a block never returns and enters once is not stated in Lean\\
 G0.4 (height) & \texttt{Store.FrameRealization} & proved
   (\texttt{fg\_store\_local})\\
 G0.5 & \texttt{FG.ClientSafety} & proved (\texttt{fg\_safety})\\
@@ -2917,35 +2930,33 @@ C0.5 & \texttt{Compose.ACSeesAcceptedBlocks}, \texttt{Compose.ExecIsCutChain},
   projections of \texttt{Milestones/Statements/Compose/Run} & proved
   (\texttt{compose\_node\_statements}, \texttt{ac\_projection}, \texttt{fg\_projection}, \dots); the slot's
   proposer is a run law (C0.5 (b))\\
-A1.3 & \texttt{AC.Growing.NextTransfer} & proved (\texttt{AC.Growing.acSteps}), per vote under
-  its premises, without $\mathsf{Sync}[t_m,\tau]$\\
-A1.4 & \texttt{AC.Growing.OptimisticTransfer}, \texttt{AC.Growing.OptimisticNextUpdate} &
-  proved (\texttt{AC.Growing.acSteps}); (a) per vote without $\mathsf{Sync}[t_s,\tau]$;
-  (b) without $\mathsf{Sync}[t_s,t_{s+1}+\Delta]$ and without the
-  optimistic confirmation of~$B$: fewer than half of $K(s+1)$ are faulty
-  at $z$'s update cut ($f<n/2$ at the population binding), and every
-  slot-$(s+1)$ vote cast while honest extends~$B$; the updating node's
-  premises are kept\\
-A1.5 & \texttt{AC.Growing.SourceAge} & proved (\texttt{AC.Growing.acSteps}) at every
-  \texttt{deepDepth}: a fast-lock block written after~$\tau$, or, with
-  $D\neq\bot$ and no fast-lock candidate, a deep candidate under the deep
-  anchor, accepted by $t_{\slot(t)-D}$ (no claim on a fast-lock write
-  after~$\tau$); stronger than
-  A1.5 in form: over every AC trace with the local contract
-  (\texttt{Growing.ACLocalRun}), without the honest-object facts of
-  \texttt{AC.Growing.ACRun} (signature provenance, slot proposer)\\
-A1.9 & --- & retired as a milestone statement (no field of
-  \texttt{AC.Growing.ACSteps}); its source cases remain lemmas on fast locks
-  (\texttt{AC.fastLock\_same\_slot}, \texttt{AC.fastLock\_compatible\_of\_votes},
-  \texttt{AC.fastLock\_counted}), at every \texttt{deepDepth}; with
-  $D\neq\bot$ a deep-candidate source is not one of these cases\\
-A1.8 & \texttt{AC.Growing.ResultTransfer} & proved (\texttt{AC.Growing.acSteps}), per vote under
-  its premises\\
-A1.6 & --- & retired as a milestone statement; not stated in Lean.  Related
-  lemma, for a node ready at the node catch-up $12\Delta-1$ and a run with the
-  finite sleepy service: \texttt{Compose.Growing.ready\_read\_record\_at}, the
-  confirmed read is the block that $\AC.\latestConfirmed$ names when the frame
-  holds it, and $\Sigma.F$ otherwise\\
+A1.3, A1.8 & \texttt{Outcome.Safe} & the step for one vote is not stated in
+  Lean.  Its use is proved in the layered model
+  (\texttt{Chain/Claims}; for runs of the protocol, \texttt{engineClaims}):
+  while the slots stay good, every later vote extends what a node confirmed,
+  every awake node confirms it later, and any two confirmed blocks are on one
+  chain.  The premise is a good slot (messages on time, and voters who
+  outnumber the others), not the premises here\\
+A1.4 & \texttt{Quick.Safe} & the step for one vote is not stated in Lean.
+  In the layered model (\texttt{Optimistic/Rule}, with
+  \texttt{engineClaims}), while the slots stay good and faulty members are
+  fewer than half of every committee, every later vote extends an optimistically
+  confirmed block, as in~(a), and every awake node confirms it from the next slot
+  on, as the first part of~(b) says.  That the next fast test selects the
+  block or a later one, the second part of~(b), is not claimed there\\
+A1.5 & \texttt{toFG\_source} & partial: proved that a returned block is under a
+  live fast lock of slot $\slot(t)-2$ or later (\texttt{toFGCandidates}), or,
+  with \texttt{deepDepth} on and no such block, is a deep candidate, accepted by
+  $t_{\slot(t)-D}$.  That such a lock was written after~$\tau$ is not stated in
+  Lean\\
+A1.9 & --- & not stated in Lean.  The layered proof uses instead what an
+  honest validator signs for (\texttt{signedByRules}): a block on which it holds
+  or held a lock, or one below its finalized block\\
+A1.6 & --- & not stated in Lean.  Related, in the layered model:
+  \texttt{record\_at}, the record of the engine's node is that of the
+  model's node wherever a user reads, and \texttt{outputsRead}, a confirmed
+  read is at or below a block that the node confirmed, or its $\Sigma.F$ (with the
+  optimistic confirmation off)\\
 A1.7 & --- & retired as a milestone statement; not stated in Lean.  For
   proposers and readers ready at the node catch-up, inclusion is
   \texttt{sleepy\_inclusion} (R.2); A1.7's form for nodes that are
@@ -2954,21 +2965,22 @@ G1.1 & \texttt{FG.QuorumIntersection} & proved (\texttt{fg\_safety})\\
 G1.2 & \texttt{FG.FGParams.finalization\_meets\_crossing} & proved core
   lemma, note~1\\
 G1.3 & \texttt{FG.AccountableSafety} & proved (\texttt{fg\_safety})\\
-G1.4 & \texttt{Store.FinalizedSafety} & proved (\texttt{Store.finalized\_safety})\\
+G1.4 & \texttt{Store.Growing.FinalizedSafety} & proved under growing faults
+  (\texttt{Store.Growing.fg\_store\_trace})\\
 G1.5 & \texttt{Simulation.ConflictsIff}, \texttt{Simulation.held\_att\_in\_view\_at},
-  \texttt{Simulation.final\_accountable\_at};
+  \texttt{Accountable};
   \texttt{Regimes.Growing.FinalAccountable}
   & proved (\texttt{Simulation.conflicts\_iff},
   \texttt{Simulation.held\_att\_in\_view\_at},
-  \texttt{Simulation.final\_accountable\_at};
+  \texttt{goldilocks\_finalAccountable};
   \texttt{Regimes.Growing.final\_accountable});
   evidence universes differ, note~2\\
-G1.6 & \texttt{Store.PreviousHeightJustifiedEntry} & proved
-  (\texttt{Store.previousHeightJustified\_entry})\\
-G1.7 & \texttt{Store.PreviousHeightNotJustifiedEntry} & proved
-  (\texttt{Store.previousHeightNotJustified\_entry})\\
-G1.8 & \texttt{Store.Crossing}, \texttt{Store.Coverage} & proved
-  (\texttt{Store.crossing}, \texttt{Store.coverage}), conditional bounds as
+G1.6 & \texttt{Store.Growing.PreviousHeightJustifiedEntry} & proved
+  (\texttt{Store.Growing.previousHeightJustified\_entry})\\
+G1.7 & \texttt{Store.Growing.PreviousHeightNotJustifiedEntry} & proved
+  (\texttt{Store.Growing.previousHeightNotJustified\_entry})\\
+G1.8 & \texttt{Store.Growing.Crossing}, \texttt{Store.Growing.Coverage} & proved
+  (\texttt{Store.Growing.crossing}, \texttt{Store.Growing.coverage}), conditional bounds as
   stated\\
 G1.9 (a) & \texttt{Store.CacheAcceptance} & proved
   (\texttt{Store.cache\_acceptance})\\
@@ -2998,42 +3010,32 @@ HR.3 & --- & retired (owner decision)\\
 HR.4 & --- & retired (owner decision)\\
 HR.5 & --- & retired (owner decision); its guarantee is G1.9 (b),
   above\\
-H.3 & --- & FG non-interference
-  (\texttt{Healing.NonInterference}) is retired with its proof and the run
+H.3 & --- & FG non-interference is retired with its proof and the run
   bundle; (a) is HR.3 and (b) is HR.4, both retired (owner decision); (c)
   the bridge is retired (owner decision)\\
 H.4 & \texttt{Healing.T\_heal} & the statement (available healing) is
   retired with its proof; $T_{\mathrm{heal}}$ stays as vocabulary, its
-  closed form checked by \texttt{T\_heal\_closed\_form} (\texttt{lake test});
+  closed form checked by the test \texttt{T\_heal\_closed\_form};
   note~5\\
 O.1 (node) & --- & retired (owner decision): a paper claim\\
 O.1 (target) & none & open research; not a premise of the headline;
   the certified finality-liveness row does not need it\\
-R.1 & --- & retired as a milestone statement.  Its finite form is the lemma
-  \texttt{Regimes.Growing.sleepy\_safe\_at}, under growing faults up to a
-  time~$b$: agreement and monotonicity of the reads of nodes ready at the node
-  catch-up $12\Delta-1$; the certified row is row~7 of
-  \S\ref{sec:certified-rows}; the prefix row is the generic
-  \texttt{Consensus.CorrectProtocol.\allowbreak sleepySafe\_prefix} (for every \texttt{CorrectProtocol}
-  system: available and stable outputs, under \texttt{SyncUntil}~$b$ and
-  \texttt{SleepyOn}~$[0,b]$; conclusion
-  \texttt{ReadySafeUpTo}~$\ldots\lor$~\texttt{S.Excuse r}; catch-up from the
-  contract, $12$ for Goldilocks),
-  another statement\\
+R.1 & \texttt{SleepyRun.sleepySafe} & retired as a node statement; the
+  certified row is row~7 of \S\ref{sec:certified-rows}, at the catch-up
+  $12\Delta$, proved in the layered model (\texttt{engineSleepySafe}).  It also
+  holds up to a time~$b$ when the premises hold only until then: a valid run cut
+  at~$b$ is a valid run with the same reads (\texttt{CutShort}, proved by
+  \texttt{cutShort})\\
 R.2 & \texttt{sleepy\_inclusion} & inclusion proved in the layered model
   (\texttt{Slots/SleepyInclusion}); growth is certified for transactions
   (\texttt{sleepyLive}), and not stated for blocks\\
 OI & \texttt{early\_inclusion} & proved in the layered model
   (internal, not a target row)\\
-R.3--R.6 & archived \texttt{Regimes.Healed*}, \texttt{Final*},
-  \texttt{Outage*}, \texttt{Weak*} & node statements retired, never
-  proved; \texttt{healedSafe}, \texttt{healthyLive} and \texttt{persists}
-  of their target rows (with their corollaries \texttt{confirmed\_txLive\_healed}
-  and \texttt{finalized\_txLive}) are certified by \texttt{GoldilocksCorrect}
-  (\S\ref{sec:certified-rows}); \texttt{includeHealed}, \texttt{growHealed},
-  \texttt{finalFirst}, \texttt{finalRecur}, \texttt{liveDC},
-  \texttt{outageWindow}, \texttt{outage\_final\_compatible} and R.6's rows
-  are not\\
+R.3--R.6 & --- & node statements archived, never
+  proved, and not in this repository; \texttt{healedSafe}, \texttt{healthyLive} and \texttt{persists}
+  of their target rows are certified by \texttt{GoldilocksCorrect}
+  (\S\ref{sec:certified-rows}); the others are not, and \S\ref{sec:l2} says
+  what is proved of them\\
 R.7 & \texttt{Regimes.Growing.FinalAccountable},
   \texttt{Regimes.Growing.NonFraming}, \texttt{Regimes.Growing.FinalizedSafe}
   & proved under growing faults (\texttt{Regimes.Growing.always\_statements});
@@ -3044,10 +3046,9 @@ R.8 & \texttt{Regimes.Growing.OutputsNested},
   \texttt{Regimes.Growing.OutputsValid} & proved under growing faults
   (\texttt{Regimes.Growing.always\_statements}); the static rows are
   retired; nesting is local to one reader's tree\\
-Baseline & archived \texttt{Consensus.Shape.GoldilocksTarget},
-  \texttt{Consensus.Shape.GoldilocksExtraAt} & retired, never the endpoint\\
+Archived target & --- & retired, never the endpoint; not in this repository\\
 Headline & \texttt{GoldilocksCorrect}, \texttt{GoldilocksRegimesOccur}
-  & proved (comparator roots); \S\ref{sec:certified-rows}\\
+  & proved (\texttt{goldilocksCorrect}, \texttt{goldilocksRegimesOccur}; comparator roots); \S\ref{sec:certified-rows}\\
 \hline
 \end{longtable}}
 
@@ -3058,15 +3059,16 @@ ancestry (\texttt{Store.EntryStateOfSource}), and the accountability proof
 carries the quorum witnesses internally.  Likewise G1.2's lemma proves a
 quorum of slashable pairs with one attestation on each chain, but its
 conclusion does not expose the pair fields or the entry $E^{(2)}_j$.
-(2) G1.5 binds the evidence differently at two layers.  The engine statement
-\texttt{Simulation.final\_accountable\_at} finds the evidence in the union of
+(2) G1.5 binds the evidence differently at two layers.  The certified statement
+(\texttt{Accountable}, proved by \texttt{goldilocks\_finalAccountable}) finds
+the evidence in the union of
 the readers' whole views, which is weaker than the two finalized output
 chains.  The node statement \texttt{Regimes.Growing.FinalAccountable} finds it
 on two held carrier chains, which need not be the finalized output prefixes (a
 finalizing attestation can come after the block it finalizes).  The restriction to
 the two finalized output chains is not transcribed.
 (3) C1.2, C1.3, node O.1 and HR.5 were proved in Lean (C1.2 under the
-reset, with \texttt{IsReset} a premise) and are retired by owner decision;
+reset, with the reset a premise) and are retired by owner decision;
 HR.5's guarantee remains as G1.9 (b) under growing faults.
 (4) HS.0's general~$\kappa$ with the shifted cut
 $t_{\slot(g+\kappa)+3}$, and the $\bar g'$ shift of

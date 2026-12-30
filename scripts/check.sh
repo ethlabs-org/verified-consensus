@@ -36,7 +36,8 @@
 #   11 lake comparator  Spec statements vs proofs, axioms, sandboxed replay by  (needs bwrap)
 #                       Lean's kernel and every bundled external kernel (--paranoid)
 #   12 docs             docs/definition.md spec-file list = the files of the Spec surface (trusted layers);
-#                       names cited in the docs are in the name index (built: they exist)  (check-docs.py)
+#                       names cited in the docs and in the papers of specs/ are in the name index
+#                       (built: they exist)                                 (check-docs.py)
 #   13 metrics          depth, cones, expose and import counts (report)          (metrics-baseline.py)
 #   14 rebuild canary   a proof-only edit rebuilds one module (report); a        (lake; --full or --canary)
 #                       statement edit (control) must make an importer stale
@@ -1548,6 +1549,8 @@ step_docs() {
   awk -F'\t' -v m="$NAME_INDEX" '$2 == m { print $1 }' "$INV" | grep -xF -f <(printf '%s\n' "${TEST_LIBS[@]}") >/dev/null ||
     { echo "  FAIL[docs] name_index_module $NAME_INDEX is not a module of a test library (${TEST_LIBS[*]})"; rc=1; }
   "${DOCS[@]}" names "$(mod_file "$NAME_INDEX")" "${DOC_NAME_FILES[@]}" || rc=1
+  mapfile -t files < <(git ls-files --cached --others --exclude-standard -- specs | grep '\.tex$')
+  "${DOCS[@]}" tex "$(mod_file "$NAME_INDEX")" "${files[@]}" || rc=1
   return "$rc"
 }
 selftest_docs() {
@@ -1577,6 +1580,19 @@ selftest_docs() {
   expect_fail 'cannot read doc' "${DOCS[@]}" names "$d/Index.lean" "$d/good.md" "$d/absent.md" || rc=1
   expect_fail 'cannot read name index' "${DOCS[@]}" names "$d/absent.lean" "$d/good.md" || rc=1
   expect_fail 'no doc files given' "${DOCS[@]}" names "$d/Index.lean" || rc=1
+  local n
+  expect_pass "${DOCS[@]}" tex "$d/Index-tex.lean" "$d/good.tex" || rc=1
+  for n in deleted_name Other.listed_name name Deleted.split_name DeletedHeading DeletedSansSerif deletedInMath deletedAfterPercent; do
+    expect_fail "bad.tex cites \`$n\`, but" "${DOCS[@]}" tex "$d/Index-tex.lean" "$d/bad.tex" || rc=1
+  done
+  expect_fail 'cites the path `Spec/Deleted`' "${DOCS[@]}" tex "$d/Index-tex.lean" "$d/bad.tex" || rc=1
+  expect_fail 'cites the path `deleted.md`' "${DOCS[@]}" tex "$d/Index-tex.lean" "$d/bad.tex" || rc=1
+  expect_fail '\verb is not read' "${DOCS[@]}" tex "$d/Index-tex.lean" "$d/bad.tex" || rc=1
+  expect_fail 'whose argument is not a plain name' "${DOCS[@]}" tex "$d/Index-tex.lean" "$d/bad.tex" || rc=1
+  expect_fail 'cites `Area.listed_name`, but' "${DOCS[@]}" tex "$d/Index.lean" "$d/good.tex" || rc=1
+  expect_fail 'cannot read paper' "${DOCS[@]}" tex "$d/Index-tex.lean" "$d/good.tex" "$d/absent.tex" || rc=1
+  expect_fail 'cannot read name index' "${DOCS[@]}" tex "$d/absent.lean" "$d/good.tex" || rc=1
+  expect_fail 'no papers given' "${DOCS[@]}" tex "$d/Index-tex.lean" || rc=1
   set -e
   return "$rc"
 }

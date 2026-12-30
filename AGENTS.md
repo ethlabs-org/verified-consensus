@@ -103,8 +103,10 @@ tasks), `docs/roadmap.md` (milestones and their status) and `docs/decisions.md` 
 - **Cited names:** every `Consensus.`-prefixed token in `docs/roadmap.md`, `docs/goldilocks-mapping.md` and `docs/epbs-goldilocks-mapping.md`
   (`doc_name_files` in `scripts/boundaries.toml`) is a fully qualified declaration name listed in
   `ConsensusLeanTest/Index.lean` (``` example := ``Name ```), whose build checks that it exists (check.sh step 12).
-  Renaming a cited declaration means updating the docs and the index; no `@[deprecated]` alias (nothing outside
-  the repository uses these names, and `--wfail` makes any use of one an error).
+  The papers `specs/**/*.tex` leave out namespaces: a Lean name there is an end of a listed name, and a predicate that
+  only the paper defines is set in math. Renaming a cited declaration means updating the docs, the papers and the
+  index; no `@[deprecated]` alias (nothing outside the repository uses these names, and `--wfail` makes any use of one
+  an error).
 - **No internal provenance** in files or commit messages: no person names, dated decision history, issue
   numbers or links to private repositories. State the current rule or modelling choice and its reason; cite the
   spec (`specs/goldilocks/tex/…`) or `docs/decisions.md` by section.
