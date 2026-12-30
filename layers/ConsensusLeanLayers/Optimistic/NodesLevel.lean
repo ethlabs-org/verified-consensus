@@ -104,7 +104,7 @@ structure Assumed {P : TodayCalls.Parts V B} (r : TodayCalls.Run P) (committee :
 /-! ## What is claimed -/
 
 /-- `TodayCalls.Run.FinalStays` with these good slots: finality never leaves the confirmed chain. -/
-def FinalStays (k : Nat) : Prop := ∀ m e v s C, (outcome r).Outage k k m e → s + k + 1 ≤ m →
+def FinalStays (k : Nat) : Prop := ∀ m e v s C, (outcome r).Outage k k m e → s + k ≤ m →
   (outcome r).confirms v s C → ∀ n, (outcome r).GoodFrom e n → ∀ u, ∀ t ≤ 4 * n + 10,
     ∀ b ∈ (r.state u t).known.chains, ∀ p, x.record.final b = some p → OneChain C p.2
 

@@ -212,7 +212,7 @@ theorem survives (ht : d.Through o k life) (hs : o.Safe life 0) (hv : o.Survives
   rw [h.next] at h1
   have short := O.short
   -- the block was confirmed early enough
-  obtain h3 | ⟨w, s, h3, h4⟩ : C = ⊥ ∨ ∃ w s, s + k + 1 ≤ m ∧ o.confirms w s C := by
+  obtain h3 | ⟨w, s, h3, h4⟩ : C = ⊥ ∨ ∃ w s, s + k ≤ m ∧ o.confirms w s C := by
     rcases orRoot_cases (d.has u t₀) (d.root u t₀) (d.record u t₀) with ⟨-, a⟩ | ⟨-, a⟩ <;>
       have h2 := h2.1 <;> rw [kept, a] at h2
     · rcases h.stored u t₀ with b | ⟨j, hj, hc⟩
@@ -241,7 +241,12 @@ theorem survives (ht : d.Through o k life) (hs : o.Safe life 0) (hv : o.Survives
     · rcases h.stored v t with b | ⟨j, hj, hc⟩
       · exact Or.inr ((hD.trans b.le).trans bot_le)
       · rcases Nat.lt_or_ge j m with c | c
-        · exact part ((hs s w C (before s (by omega)) h4).2.2 j v _ (before j c) hc) hD
+        · rcases Nat.lt_or_ge s m with hsm | hsm
+          · exact part ((hs s w C (before s hsm) h4).2.2 j v _ (before j c) hc) hD
+          -- If k = 0 and s = m, protect the earlier record instead. The awake window is empty.
+          have earlier := (hv m e v j _ O (by omega) hc).2.2
+          have one := earlier w (fun i a b => by omega) s hsm (by omega) C h4
+          exact part (one.elim Or.inr Or.inl) hD
         · exact part (s3 v ha j c (by omega) _ hc) hD
     · exact part (hr fun i a b => by omega) hD
 

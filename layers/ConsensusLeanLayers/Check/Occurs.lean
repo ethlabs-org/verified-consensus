@@ -612,7 +612,9 @@ theorem outage_core {k : Nat} (hk : 2 ≤ k) :
     rcases h.arrive 1 one 0 zero with ⟨_, h, _⟩ | ⟨h, _⟩
     · exact absurd (h (lost h1 h2)) (show ¬ (1 : Fin 5) = 0 by decide)
     · exact absurd h (show ¬ (3 : Fin 5) ≤ 1 by decide)
-  have O : ((outage k).run.outcome (Paper.inCore (Fin 5) Blk k)).Outage k k (k + 2) (k + 2 + k) := ⟨fun i hi => fine (Or.inl hi), Plan.time fun h => absurd h.1 (lt_irrefl _), ⟨by omega, le_rfl⟩, hk, fun _ _ _ _ hv _ _ _ _ => hv⟩
+  have O : ((outage k).run.outcome (Paper.inCore (Fin 5) Blk k)).Outage k k (k + 2) (k + 2 + k) :=
+    ⟨fun i hi => fine (Or.inl hi), Plan.time fun h => absurd h.1 (lt_irrefl _), ⟨by omega, le_rfl⟩, hk,
+      fun _ _ _ _ hv _ _ _ => hv⟩
   refine ⟨Plan.follows w, O, fun i hi => fine (Or.inr hi),
     fun _ => ⟨k + 2, k + 2 + k, O, fun i hi _ => fine (Or.inr hi), by push_cast; omega, by push_cast; rfl, by push_cast; rfl⟩, ⟨⟨on 1, Or.inl ?_, le_rfl⟩, fun X hX => ?_⟩, by omega, rfl, conflict le_rfl, fun s h1 h2 h => ?_, fun s h1 h2 => ⟨bad h1 h2, fun v hv => ⟨hv, ?_, ?_, fun H => ?_, congrArg on (b _ (by omega) (by omega))⟩⟩⟩
   · refine (Plan.result_eq zero 1).trans (congrArg some ?_)

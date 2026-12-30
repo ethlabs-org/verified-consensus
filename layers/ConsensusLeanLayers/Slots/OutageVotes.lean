@@ -30,7 +30,8 @@ is honest and awake throughout the run votes during the outage only for this blo
 that extend it. The certified `persists` says what users read once the outage is over. This is about
 the votes while it lasts.
 
-* The outage is that of the certified statement: `T` is at least `4 k + 6` delays before it.
+* The outage is that of the certified statement: the proof needs only that
+  `T` is `4 k + 2` delays before it (`outage_world`).
 * `votes_keep_stable_any` says the same for any quorum rule under which the faulty validators alone
   are never a quorum. A changing validator set has such a rule.
 * It is about nodes that are awake throughout. It says nothing of a node that wakes up during the
@@ -47,31 +48,28 @@ variable {V : Type} [Fintype V] [DecidableEq V] {E : Env V} {S : Setup}
   {rho : Run (compiled (goldilocks S)) E} {hn : 1 ≤ Fintype.card V} {on : Bool}
 
 /-- **The slots up to a vote during an outage.** Slot `m` is the last whose votes arrive before it,
-and slot `s` is that of the vote. Whoever votes in between was awake in the `k + 1` slots up to `m`,
-and so holds the locks. -/
+and slot `s` is that of the vote. Whoever votes from slot `m + 2` on was awake in the `k` slots up
+to `m`, and so holds the locks. -/
 private theorem outage_until [Ordered S rho hn] (hc : Faithful S rho on) {T b₀ b₁ : Time}
     (h : Outage (goldilocksSleepyAdvert S) rho T b₀ b₁) {c η : Time}
-    (eη : η = delays rho (goldilocksSleepyAdvert S).params.η)
-    (ec : c = max (delays rho (goldilocksSleepyAdvert S).params.catchUp) (η - 1)) {T₀ s : Nat}
+    (hcc : delays rho (goldilocksSleepyAdvert S).params.catchUp ≤ c) (hη2 : 2 * E.ΔAC ≤ η)
+    (long : ((4 * (S.k + S.k) - 2 : Nat) : Time) * E.ΔAC ≤ c + 1)
+    (counts : (today S rho c (4 * E.ΔAC) η).Counts (1 / 2) 0) {T₀ s : Nat}
     (hT₀ : time E T₀ ≤ T) (hs₀ : b₀ ≤ time E (4 * s + 1)) (hs₁ : time E (4 * s) < b₁)
     (hz : time E (4 * s) ≤ rho.horizon) :
-    ∃ m, T₀ / 4 + 1 + S.k ≤ m ∧ m < s ∧ s ≤ m + S.k ∧
-      (∀ i < m, (outcomeOf on (run S rho hn c (5 * E.ΔAC) η on)).good i) ∧
-      (outcomeOf on (run S rho hn c (5 * E.ΔAC) η on)).onTime m ∧
-      ∀ q, m < q → q ≤ s → ∀ x ∈ (today S rho c (5 * E.ΔAC) η).voters q, ∀ i, m ≤ i + S.k →
-        i ≤ m → i + 1 < q → x ∈ (run S rho hn c (5 * E.ΔAC) η on).upTo i 6 := by
+    ∃ m, T₀ / 4 + S.k ≤ m ∧ m < s ∧ s ≤ m + S.k ∧
+      (∀ i < m, (outcomeOf on (run S rho hn c (4 * E.ΔAC) η on)).good i) ∧
+      (outcomeOf on (run S rho hn c (4 * E.ΔAC) η on)).onTime m ∧
+      ∀ q, m + 1 < q → q ≤ s → ∀ x ∈ (today S rho c (4 * E.ΔAC) η).voters q,
+        ∀ i, m < i + S.k → i ≤ m → x ∈ (run S rho hn c (4 * E.ΔAC) η on).upTo i 6 := by
   have hΔ := E.ΔAC_pos
   have hk := S.two_le_k
-  obtain ⟨⟨h0, hT, h01, hb⟩, hnet, -, hK⟩ := h
-  change T + ((4 * S.k + 6 : Nat) : Time) * E.ΔAC ≤ b₀ at hT
-  have hη : η = ((8 * S.k + 6 : Nat) : Time) * E.ΔAC := eη
-  have hη2 : 22 * E.ΔAC ≤ η := by
-    rw [hη]
-    exact Int.mul_le_mul_of_nonneg_right (by exact_mod_cast (by omega : 22 ≤ 8 * S.k + 6)) hΔ.le
+  obtain ⟨hT, -⟩ := outage_world h
+  obtain ⟨⟨h0, -, h01, hb⟩, hnet, -, -⟩ := h
   have hη0 : 0 < η := by linarith
-  obtain ⟨h1, h2, h3⟩ := owed (c := c) (W := 5 * E.ΔAC) (η := η) hc (by linarith)
-    (((by linarith [catch_up (rho := rho)] : _ ≤ _).trans (le_max_left _ _)).trans ec.ge)
-  have hb₀ : time E (T₀ + (4 * S.k + 6)) ≤ b₀ := by
+  obtain ⟨h1, h2, h3⟩ := owed (c := c) (W := 4 * E.ΔAC) (η := η) hc (by linarith)
+    (by linarith [catch_up (rho := rho)])
+  have hb₀ : time E (T₀ + (4 * S.k + 2)) ≤ b₀ := by
     refine le_trans ?_ hT
     unfold time at hT₀ ⊢
     push_cast at hT₀ ⊢
@@ -81,114 +79,93 @@ private theorem outage_until [Ordered S rho hn] (hc : Faithful S rho on) {T b₀
   have h7 := time_lt ((m1.trans hs₀).trans_lt (time_lt_succ _))
   have h8 := time_lt (hs₁.trans_le e1)
   have reach : ∀ q ≤ 4 * s, time E q ≤ rho.horizon := fun q hq => (time_le hq).trans hz
-  have committee : ∀ δ, 0 ≤ δ → δ ≤ η → rho.point.SleepyIn
-      (fun t => Today.watched S rho (max 0 (t - δ))) (1 / 2) η c (5 * E.ΔAC) 0 rho.horizon := by
-    have := hK
-    rw [watched_eq] at this
-    subst ec eη
-    exact this
-  have long : ((4 * (S.k + S.k) + 2 : Nat) : Time) * E.ΔAC ≤ c := by
-    rw [ec]
-    refine le_trans ?_ (le_max_right _ _)
-    have : ((4 * (S.k + S.k) + 2 : Nat) : Time) * E.ΔAC + E.ΔAC ≤ η := by
-      rw [hη, ← add_one_mul]
-      exact Int.mul_le_mul_of_nonneg_right (by push_cast; linarith) hΔ.le
-    linarith [Int.add_one_le_iff.2 hΔ]
-  obtain ⟨O, -⟩ := World.outageMapped (w := today S rho c (5 * E.ΔAC) η) S.k S.k (1 / 2) b₀ b₁
-    le_rfl hη0 (by change 0 ≤ 5 * E.ΔAC; linarith) h1 h2 h3 hnet committee
-      (fun q _ => Finset.card_pos.1 (someone (hn := hn) hc c (5 * E.ΔAC) η q)) long
+  obtain ⟨O, -⟩ := World.outageMapped (w := today S rho c (4 * E.ΔAC) η) S.k S.k (1 / 2) b₀ b₁
+    le_rfl hη0 (by change 0 ≤ 4 * E.ΔAC; linarith) h1 h2 h3 hnet counts
+      (fun _ _ => watched_same)
+      (fun q _ => Finset.card_pos.1 (someone (hn := hn) hc c (4 * E.ΔAC) η q)) long
         m e hk hme hek m1 e1
-  refine ⟨m, by omega, by omega, by omega, fun i hi => ?_, ?_, fun q q1 q2 x hx i i1 i2 i3 => ?_⟩
-  · exact (goodReadWith c (5 * E.ΔAC) η hc i (reach _ (by omega))).2.2
+  refine ⟨m, by omega, by omega, by omega, fun i hi => ?_, ?_, fun q q1 q2 x hx i i1 i2 => ?_⟩
+  · exact (goodReadWith c (4 * E.ΔAC) η hc i (reach _ (by omega))).2.2
       (O.before i hi (reach _ (by omega)))
-  · exact (goodReadWith c (5 * E.ΔAC) η hc m (reach _ (by omega))).2.1 (O.last (reach _ (by omega)))
-  · exact ((goodReadWith c (5 * E.ΔAC) η hc i (reach _ (by omega))).1 6 le_rfl
-      (reach _ (by omega))).ge (World.voter_stayed (w := today S rho c (5 * E.ΔAC) η)
-        (by change 0 ≤ 5 * E.ΔAC; linarith) hη0 long (reach (4 * q + 0) (by omega)) hx (by omega)
-          i1 i2 i3)
+  · exact (goodReadWith c (4 * E.ΔAC) η hc m (reach _ (by omega))).2.1 (O.last (reach _ (by omega)))
+  · exact ((goodReadWith c (4 * E.ΔAC) η hc i (reach _ (by omega))).1 6 le_rfl
+      (reach _ (by omega))).ge (World.voter_stayed (w := today S rho c (4 * E.ΔAC) η)
+        (by change 0 ≤ 4 * E.ΔAC; linarith) hη0 long (reach (4 * q + 0) (by omega)) hx (by omega)
+          i1 i2 q1)
 
 /-- **All voters vote for what a user was shown before the outage**, without optimistic
 confirmation. -/
 private theorem votes_off [Ordered S rho hn] (hc : Faithful S rho) {c η : Time}
-    (H : Based S rho hn c (5 * E.ΔAC) η) (few : ∀ s, 2 * (reached (run S rho hn c (5 * E.ΔAC) η)
-      s).ncard < (↑((today S rho c (5 * E.ΔAC) η).committee s) : Set V).ncard)
-    {v : V} {τ : Time} {T₀ j₀ k₀ i₀ m s : Nat} (hm : T₀ / 4 + 1 + S.k ≤ m)
-    (R : Asks S rho hn c (5 * E.ΔAC) η v τ T₀ j₀ k₀ i₀) (h1 : m < s) (h2 : s ≤ m + S.k)
-    (good : ∀ i < m, (run S rho hn c (5 * E.ΔAC) η).outcome.good i)
-    (last : (run S rho hn c (5 * E.ΔAC) η).outcome.onTime m)
-    (stayed : ∀ q, m < q → q ≤ s → ∀ x ∈ (today S rho c (5 * E.ΔAC) η).voters q, ∀ i, m ≤ i + S.k →
-        i ≤ m → i + 1 < q → x ∈ (run S rho hn c (5 * E.ΔAC) η).upTo i 6) :
-    ∀ x ∈ (today S rho c (5 * E.ΔAC) η).voters s,
-      tip S rho hn v k₀ τ ≤ ⟨(today S rho c (5 * E.ΔAC) η).vote s x⟩ := by
+    (H : Based S rho hn c (4 * E.ΔAC) η) (few : ∀ s, 2 * (reached (run S rho hn c (4 * E.ΔAC) η)
+      s).ncard < (↑((today S rho c (4 * E.ΔAC) η).committee s) : Set V).ncard)
+    {v : V} {τ : Time} {T₀ j₀ k₀ i₀ m s : Nat} (hm : T₀ / 4 + S.k ≤ m)
+    (R : Asks S rho hn c (4 * E.ΔAC) η v τ T₀ j₀ k₀ i₀) (h1 : m < s) (h2 : s ≤ m + S.k)
+    (good : ∀ i < m, (run S rho hn c (4 * E.ΔAC) η).outcome.good i)
+    (last : (run S rho hn c (4 * E.ΔAC) η).outcome.onTime m)
+    (stayed : ∀ q, m + 1 < q → q ≤ s → ∀ x ∈ (today S rho c (4 * E.ΔAC) η).voters q,
+        ∀ i, m < i + S.k → i ≤ m → x ∈ (run S rho hn c (4 * E.ΔAC) η).upTo i 6) :
+    ∀ x ∈ (today S rho c (4 * E.ΔAC) η).voters s,
+      tip S rho hn v k₀ τ ≤ ⟨(today S rho c (4 * E.ΔAC) η).vote s x⟩ := by
   have hj := R.reader.slot
   have hC := H.shown R fun i hi => good i (by omega)
   obtain ⟨_, hq⟩ := H.backed
   obtain ⟨Z, hZ⟩ := exists_within (E := E) hc.valid.horizon_nonneg
-  have O : (trim (run S rho hn c (5 * E.ΔAC) η)).outcome.Outage S.k S.k m s :=
+  have O : (trim (run S rho hn c (4 * E.ΔAC) η)).outcome.Outage S.k S.k m s :=
     ⟨fun i hi => trim_slot (good i hi), trim_timely last, ⟨h1, h2⟩, S.two_le_k, stayed⟩
   exact (TodayCalls.outage_reads (params (E := E) S hn).two_le_k (params (E := E) S hn).two_le_c
     H.valid (trim_follows H.follows) (trim_signed hq) (N := s + Z) (fun x t ht => by
       have h := no_more hc H.follows (N := s + Z) (hZ.2.trans_le (time_le (by omega))) x t ht
       rw [← trim_at] at h
       exact h)
-      (fun q _ => few q) (fun q => (someone (hn := hn) hc c (5 * E.ΔAC) η q).trans_eq
-        (Set.ncard_coe_finset _).symm) O (by change j₀ + S.k + 1 ≤ m; omega) hC (j := s) (by omega)
+      (fun q _ => few q) (fun q => (someone (hn := hn) hc c (4 * E.ΔAC) η q).trans_eq
+        (Set.ncard_coe_finset _).symm) O (by change j₀ + S.k ≤ m; omega) hC (j := s) (by omega)
           (by omega) (by omega) fun i a b => absurd a (by omega)).1
 
 /-- **All voters vote for what a user was shown before the outage**, with optimistic
 confirmation. -/
 private theorem votes_on [Ordered S rho hn] (hc : Faithful S rho true) (hF : NoneAlone S rho hn)
-    {c η : Time} (hη : 2 * E.ΔAC ≤ η) (few : ∀ s, 2 * (reached (run S rho hn c (5 * E.ΔAC) η true)
-      s).ncard < (↑((today S rho c (5 * E.ΔAC) η).committee s) : Set V).ncard)
-    {v : V} {τ : Time} {T₀ j₀ k₀ i₀ m s : Nat} (hm : T₀ / 4 + 1 + S.k ≤ m)
-    (R : Asks S rho hn c (5 * E.ΔAC) η v τ T₀ j₀ k₀ i₀ true) (h1 : m < s) (h2 : s ≤ m + S.k)
-    (good : ∀ i < m, (outcomeOf true (run S rho hn c (5 * E.ΔAC) η true)).good i)
-    (last : (outcomeOf true (run S rho hn c (5 * E.ΔAC) η true)).onTime m)
-    (stayed : ∀ q, m < q → q ≤ s → ∀ x ∈ (today S rho c (5 * E.ΔAC) η).voters q, ∀ i, m ≤ i + S.k →
-        i ≤ m → i + 1 < q → x ∈ (run S rho hn c (5 * E.ΔAC) η true).upTo i 6) :
-    ∀ x ∈ (today S rho c (5 * E.ΔAC) η).voters s,
-      tip S rho hn v k₀ τ ≤ ⟨(today S rho c (5 * E.ΔAC) η).vote s x⟩ := by
+    {c η : Time} (hη : 2 * E.ΔAC ≤ η) (few : ∀ s, 2 * (reached (run S rho hn c (4 * E.ΔAC) η true)
+      s).ncard < (↑((today S rho c (4 * E.ΔAC) η).committee s) : Set V).ncard)
+    {v : V} {τ : Time} {T₀ j₀ k₀ i₀ m s : Nat} (hm : T₀ / 4 + S.k ≤ m)
+    (R : Asks S rho hn c (4 * E.ΔAC) η v τ T₀ j₀ k₀ i₀ true) (h1 : m < s) (h2 : s ≤ m + S.k)
+    (good : ∀ i < m, (outcomeOf true (run S rho hn c (4 * E.ΔAC) η true)).good i)
+    (last : (outcomeOf true (run S rho hn c (4 * E.ΔAC) η true)).onTime m)
+    (stayed : ∀ q, m + 1 < q → q ≤ s → ∀ x ∈ (today S rho c (4 * E.ΔAC) η).voters q,
+        ∀ i, m < i + S.k → i ≤ m → x ∈ (run S rho hn c (4 * E.ΔAC) η true).upTo i 6) :
+    ∀ x ∈ (today S rho c (4 * E.ΔAC) η).voters s,
+      tip S rho hn v k₀ τ ≤ ⟨(today S rho c (4 * E.ΔAC) η).vote s x⟩ := by
   have hΔ := E.ΔAC_pos
-  have hW : 4 * E.ΔAC ≤ 5 * E.ΔAC := by linarith
+  have hW : 4 * E.ΔAC ≤ 4 * E.ΔAC := le_rfl
   have hV := textValid (hn := hn) hc
   have hf := engineFollows (hn := hn) (c := c) hc hW (.inr hη)
   have ha := assumed (hn := hn) (c := c) (η := η) hc hW
-  have hq := trim_backed (nodesBacked (c := c) (W := 5 * E.ΔAC) (η := η) hc hF hW)
+  have hq := trim_backed (nodesBacked (c := c) (W := 4 * E.ΔAC) (η := η) hc hF hW)
   have k2 := (params (E := E) S hn).two_le_k
   have c2 := (params (E := E) S hn).two_le_c
   have D := sure_start k2 c2 hV (trim_follows hf) (trim_assumed ha) hq fun s _ => few s
   have : Nonempty V := Fintype.card_pos_iff.1 hn
-  have runs := (Optimistic.quickNodesRun _ _ _ _ _ _ (trimmed S rho hn c (5 * E.ΔAC) η) _ _ _
+  have runs := (Optimistic.quickNodesRun _ _ _ _ _ _ (trimmed S rho hn c (4 * E.ΔAC) η) _ _ _
     k2 c2 hV (trim_follows hf) (trim_assumed ha) hq).1
-  have O : (Oc (trimmed S rho hn c (5 * E.ΔAC) η)).Outage S.k S.k m s :=
+  have O : (Oc (trimmed S rho hn c (4 * E.ΔAC) η)).Outage S.k S.k m s :=
     ⟨fun i hi => trim_good (good i hi), trim_onTime last, ⟨h1, h2⟩, S.two_le_k,
-      fun q a b x hx i i1 i2 i3 => .inl (stayed q a b x hx i i1 i2 i3)⟩
+      fun q a b x hx i i1 i2 => .inl (stayed q a b x hx i i1 i2)⟩
   exact D.votes_in_outage runs.toRuns O hm ((R.tip_early hc _).1 le_rfl).1
 
 /-- **Whoever votes during the outage votes for what a ready user was shown before it.** -/
 theorem voters_keep (hc : Faithful S rho on) (hF : NoneAlone S rho hn) {T b₀ b₁ : Time}
     (h : Outage (goldilocksSleepyAdvert S) rho T b₀ b₁) {u : V}
     (hu : rho.point.Ready (delays rho (goldilocksSleepyAdvert S).params.catchUp) u T) :
-    ∃ _ : Ordered S rho hn, ∃ c, ∀ s, b₀ ≤ time E (4 * s + 1) → time E (4 * s) < b₁ →
+    ∃ _ : Ordered S rho hn, ∃ c η, ∀ s, b₀ ≤ time E (4 * s + 1) → time E (4 * s) < b₁ →
       time E (4 * s) ≤ rho.horizon →
-        ∀ x ∈ (today S rho c (5 * E.ΔAC) (delays rho (goldilocksSleepyAdvert S).params.η)).voters s,
+        ∀ x ∈ (today S rho c (4 * E.ΔAC) η).voters s,
           (⟨(outputAt S rho hn u ((Consensus.reads rho).endCut T)).root⟩ : Name S rho hn) ≤
             ⟨Today.vote S rho s x⟩ := by
   have o := ordered (hn := hn) hc
   have hΔ := E.ΔAC_pos
   have hk := S.two_le_k
-  obtain ⟨η, eη⟩ : ∃ η, η = delays rho (goldilocksSleepyAdvert S).params.η := ⟨_, rfl⟩
-  obtain ⟨c, ec⟩ : ∃ c, c = max (delays rho (goldilocksSleepyAdvert S).params.catchUp) (η - 1) :=
-    ⟨_, rfl⟩
-  refine ⟨o, c, ?_⟩
-  rw [← eη]
-  intro s hs₀ hs₁ hz x hx
-  have hη2 : 22 * E.ΔAC ≤ η := by
-    rw [eη]
-    change _ ≤ ((8 * S.k + 6 : Nat) : Time) * E.ΔAC
-    exact Int.mul_le_mul_of_nonneg_right (by exact_mod_cast (by omega : 22 ≤ 8 * S.k + 6)) hΔ.le
-  obtain ⟨⟨h0, hT, h01, -⟩, -, -, hK⟩ := id h
-  change T + ((4 * S.k + 6 : Nat) : Time) * E.ΔAC ≤ b₀ at hT
+  obtain ⟨hT, c, η, hcc, hη2, long, counts⟩ := outage_world h
+  obtain ⟨⟨h0, -, h01, -⟩, -⟩ := id h
+  refine ⟨o, c, η, fun s hs₀ hs₁ hz x hx => ?_⟩
   have hTz : T ≤ rho.horizon := by
     have h1 : time E (4 * s + 1) = time E (4 * s) + E.ΔAC := by
       unfold time
@@ -209,23 +186,18 @@ theorem voters_keep (hc : Faithful S rho on) (hF : NoneAlone S rho hn) {T b₀ b
   have h5 := time_lt (h4.trans_lt hT₀.2)
   obtain ⟨T₀, rfl⟩ : ∃ q, T₀ = q + 1 := ⟨T₀ - 1, by omega⟩
   have hT₁ : time E T₀ ≤ T := time_step (E := E) T₀ ▸ hT₀.1
-  obtain ⟨i₀, R⟩ := asks_end (hn := hn) hc c (5 * E.ΔAC) η (by omega) hT₁ hT₀.2 hu catch_up hTz
+  obtain ⟨i₀, R⟩ := asks_end (hn := hn) hc c (4 * E.ΔAC) η (by omega) hT₁ hT₀.2 hu catch_up hTz
   rw [outputAt_end hc h0 h19 hTz hu]
-  obtain ⟨m, m1, m2, m3, good, last, stayed⟩ := outage_until (hn := hn) hc h eη ec hT₁ hs₀ hs₁ hz
-  have few := fun s => few_reached (hn := hn) (c := c) (W := 5 * E.ΔAC) (η := η) hc (by linarith)
-    (.inr (by linarith)) (fun t t1 t2 => by
-      rw [watched_eq] at hK
-      have := hK 0 le_rfl (eη ▸ (by linarith : (0 : Time) ≤ η)) t t1 t2
-      dsimp only at this
-      rw [sub_zero, max_eq_right t1] at this
-      subst ec eη
-      exact this) (someone (hn := hn) hc _ _ _) s (time_nonneg _)
+  obtain ⟨m, m1, m2, m3, good, last, stayed⟩ := outage_until (hn := hn) hc h hcc hη2 long counts
+    hT₁ hs₀ hs₁ hz
+  have few := fun s => few_reached (hn := hn) (c := c) (W := 4 * E.ΔAC) (η := η) hc le_rfl
+    (.inr hη2) counts (someone (hn := hn) hc _ _ _) s (time_nonneg _)
   cases on with
   | false =>
-    obtain ⟨_, H⟩ := based (hn := hn) (c := c) (W := 5 * E.ΔAC) (η := η) hc hF (by linarith)
-      (.inr (by linarith))
+    obtain ⟨_, H⟩ := based (hn := hn) (c := c) (W := 4 * E.ΔAC) (η := η) hc hF le_rfl
+      (.inr hη2)
     exact votes_off hc H few m1 R m2 m3 good last stayed x hx
-  | true => exact votes_on hc hF (by linarith) few m1 R m2 m3 good last stayed x hx
+  | true => exact votes_on hc hF hη2 few m1 R m2 m3 good last stayed x hx
 
 /-- **During an outage a node that is honest and awake throughout votes only for the block in which
 a user read a transaction before it, or for blocks that extend it**, for any quorum rule. `X` is
@@ -243,7 +215,7 @@ theorem votes_keep_stable_any (hc : Faithful S rho on) (hF : NoneAlone S rho hn)
           AC.VoteExtends ((simTraceAt S rho hn).HonestBlocksAt (honestKeysAt S rho)) e.msg X := by
   have hv : rho.ExecutionValid := ⟨hc.valid, hc.signed⟩
   have h0 : 0 ≤ T := h.1.1
-  obtain ⟨o, c, keep⟩ := voters_keep (hn := hn) hc hF h hu
+  obtain ⟨o, c, η, keep⟩ := voters_keep (hn := hn) hc hF h hu
   have hI : (reads rho).endCut T ≤ rho.events.length := Nat.findGreatest_le _
   obtain ⟨est, b1, z1, hout⟩ := output_mem (hn := hn) hc hI (fun hf =>
     hu.1 (rho.point.faultyAt_mono (cutTime_endCut_le S rho h0) hf))
@@ -263,15 +235,14 @@ theorem votes_keep_stable_any (hc : Faithful S rho on) (hF : NoneAlone S rho hn)
     rcases hm : e.msg with ⟨a, b, d⟩
     rw [hm] at h1
     exact congrArg (fun a => (⟨a, b, d⟩ : AC.Vote _)) h1
-  let η := delays rho (goldilocksSleepyAdvert S).params.η
-  obtain ⟨hvote, hrel, t0, t1, -, -⟩ := cast_facts S rho c (5 * E.ΔAC) η hn hv hc.digests hk hem
+  obtain ⟨hvote, hrel, t0, t1, -, -⟩ := cast_facts S rho c (4 * E.ΔAC) η hn hv hc.digests hk hem
   have hsent := hrel
   rw [hvote] at hsent
   obtain ⟨hhon, ℓ, hcall, hemit⟩ := Compose.Growing.hVoteAt_iff.1 hk
   have hz := (call_up S rho hn hv ⟨_, Compose.projAC_callAt.1 hcall⟩).2.2
   -- the node is a voter of this slot
-  have hmem : w ∈ (today S rho c (5 * E.ΔAC) η).voters e.msg.slot := by
-    refine (World.mem_voters _).2 ⟨selected_watched S rho c (5 * E.ΔAC) η hn
+  have hmem : w ∈ (today S rho c (4 * E.ΔAC) η).voters e.msg.slot := by
+    refine (World.mem_voters _).2 ⟨selected_watched S rho c (4 * E.ΔAC) η hn
       (((Obligations.Growing.voteK S rho).bindsSel_iff rho _).1
         (Obligations.Growing.voteK_bindsSel S rho) _ (rho.ownKey w) |>.1
           (simTraceAt_vote_member S rho hn hv (Obligations.Growing.voteK_bindsSel S rho) _ k e

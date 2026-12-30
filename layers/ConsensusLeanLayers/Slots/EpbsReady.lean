@@ -14,10 +14,11 @@ import Mathlib.Tactic.Ring
 
 public section
 
-/-! # Every ready member of an ePBS committee votes
+/-! # Every member of an ePBS committee that is on duty votes
 
-Today's conditions count the members of a committee that are ready. The level counts those that
-vote. `ready_voter` says that the first are among the second. -/
+Today's conditions count the members of a committee that are ready. They are on duty in the slot
+(`World.onDuty`). The level counts those that vote. `duty_voter` says that whoever is on duty is
+among them, and `ready_voter` says it of the ready members. -/
 
 set_option linter.style.longLine false
 
@@ -63,18 +64,17 @@ theorem cast_votes_for (hc : Faithful r) (c W η : Time) {x : V} {k s : Nat} {y 
   change _ = Wire.acObj (r.2.ownKey x) (EpbsToday.ballot r s x (EpbsToday.released r x (EpbsToday.ballot r s x)))
   rw [e1, e2]
 
-/-- **A member that is ready 2 delays into a slot votes in it.** -/
-theorem ready_voter (hc : Faithful r) {c W : Time} (η : Time) (h6 : 6 * r.1.ΔAC ≤ c) (hW : 0 ≤ W) {s : Nat} (hh : time r (4 * s + 2) ≤ r.2.horizon) :
-    (epbsToday r c W η).ready s ⊆ (epbsToday r c W η).voters s := by
+/-- **A member on duty in a slot votes in it.** -/
+theorem duty_voter (hc : Faithful r) {c W : Time} (η : Time) (h6 : 6 * r.1.ΔAC ≤ c) (hW : 0 ≤ W) {s : Nat} (hh : time r (4 * s + 2) ≤ r.2.horizon) :
+    (epbsToday r c W η).onDuty s ⊆ (epbsToday r c W η).voters s := by
   classical
   intro x hx
   have hv := hc.exec
   have hx' : r.2.ExecutionValid := hv
   have hΔ := r.1.ΔAC_pos
-  obtain ⟨hr, hK⟩ := Finset.mem_inter.1 hx
-  have hr : ((epbsToday r c W η).view s).Ready (epbsToday r c W η).catchUp x ((epbsToday r c W η).time s 2) := by simpa [EnvPoint.readyAt] using hr
-  have haw : ∀ u, max 0 (time r (4 * s + 2) - c - 1) ≤ u → u ≤ time r (4 * s + 2) → r.1.awake x u = true := hr.2
-  have hhon : r.2.point.HonestAt x (time r (4 * s + 2)) := World.view_honest (w := epbsToday r c W η) hr.1 (le_add_of_nonneg_right hW) hh
+  obtain ⟨hK, hduty, haw⟩ := (World.mem_onDuty _).1 hx
+  replace haw : ∀ u, max 0 (time r (4 * s + 2) - c - 1) ≤ u → u ≤ time r (4 * s + 1) → r.1.awake x u = true := haw
+  have hhon : r.2.point.HonestAt x (time r (4 * s + 2)) := World.view_honest (w := epbsToday r c W η) hduty (le_add_of_nonneg_right hW) hh
   have h12 : time r (4 * s + 1) ≤ time r (4 * s + 2) := (time_lt (Nat.lt_succ_self _)).le
   have hhon1 : r.2.point.HonestAt x (time r (4 * s + 1)) := World.honest_mono (w := epbsToday r c W η) h12 hhon
   have hseat : r.2.ownKey x ∈ r.2.sel (.c1 s) := by
@@ -88,7 +88,7 @@ theorem ready_voter (hc : Faithful r) {c W : Time} (η : Time) (h6 : 6 * r.1.ΔA
     have h1 : time r (4 * s + 2) ≤ time r (4 * (s - 1) + 6) := mul_le_mul_of_nonneg_right (by exact_mod_cast (by omega : 4 * s + 2 ≤ 4 * (s - 1) + 6)) hΔ.le
     have h2 := time_add (r := r) (4 * (s - 1)) 6
     push_cast at h2
-    linarith) a)) (b.trans h12)
+    linarith) a)) b
   have hle : time r (4 * (s - 1)) ≤ time r (4 * s + 1) := (time_lt (by omega)).le
   obtain ⟨k, hk⟩ := List.mem_iff_getElem?.1 (hx'.tick_total x _ (time_nonneg _) (h12.trans hh) hhon1 (haw1 _ hle le_rfl))
   have hkl := (List.getElem?_eq_some_iff.1 hk).1
@@ -114,8 +114,12 @@ theorem ready_voter (hc : Faithful r) {c W : Time} (η : Time) (h6 : 6 * r.1.ΔA
   have hkx : r.2.key a.signer = x := by rw [hsg]; exact r.2.key.apply_symm_apply x
   rw [hkx] at hq
   have hcast : CastIn (sp := paramsOf r x) (eventLog r x j) (.head a) := (Family.mem_talliesAt hv hq hqa).1
-  refine World.mem_voters _ |>.2 ⟨hK, hr.1, ⟨evtTime r j, (evtTime_mono hv hjk hkl).trans_eq (evtTime_of_getElem hk), cast_votes_for hc c W η hcast has⟩, .inr fun u a b => haw u a (b.trans ?_)⟩
+  refine World.mem_voters _ |>.2 ⟨hK, hduty, ⟨evtTime r j, (evtTime_mono hv hjk hkl).trans_eq (evtTime_of_getElem hk), cast_votes_for hc c W η hcast has⟩, .inr fun u a b => haw u a (b.trans ?_)⟩
   exact mul_le_mul_of_nonneg_right (by push_cast; linarith) hΔ.le
+
+/-- **A member that is ready 2 delays into a slot votes in it.** -/
+theorem ready_voter (hc : Faithful r) {c W : Time} (η : Time) (h6 : 6 * r.1.ΔAC ≤ c) (hW : 0 ≤ W) {s : Nat} (hh : time r (4 * s + 2) ≤ r.2.horizon) :
+    (epbsToday r c W η).ready s ⊆ (epbsToday r c W η).voters s := World.ready_duty.trans (duty_voter hc η h6 hW hh)
 
 end Consensus.Layers.Slots.EpbsRun
 end

@@ -523,11 +523,11 @@ theorem Shown.survives {head : V → Nat → B} (D : Shown k c committee rank Φ
   have ht := h.tree
   have short := O.short
   have k2 := O.binds
-  have h1 : slotAt (t₀ + 1) + 1 + k ≤ m := h1
+  have h1 : slotAt (t₀ + 1) + 1 + k ≤ m + 1 := h1
   have hle : slotAt t₀ ≤ slotAt (t₀ + 1) := by unfold slotAt; omega
   have settled : ∀ i < m, (q.outcome (wide k c committee rank Φ dom q) r).Settled k 0 i := fun i hi => ⟨fun j _ b => O.before j (by omega), Nat.zero_le i, Or.inl rfl⟩
   -- the block was solid early enough
-  obtain ⟨s₀, hs, hC⟩ : ∃ s₀, s₀ + k + 1 ≤ m ∧ (Carried (wide k c committee rank Φ dom q) q r s₀ C ∨ r.Found s₀ C) := by
+  obtain ⟨s₀, hs, hC⟩ : ∃ s₀, s₀ + k ≤ m ∧ (Carried (wide k c committee rank Φ dom q) q r s₀ C ∨ r.Found s₀ C) := by
     have st := settled (slotAt t₀) (by omega)
     have hs := D.src_of st h2.1 fun _ i hi _ => settled i (by omega)
     rcases hs with hs | hs | ⟨w, hw, hs⟩ | ⟨e', w, hw, hs⟩
@@ -599,10 +599,7 @@ theorem Shown.survives {head : V → Nat → B} (D : Shown k c committee rank Φ
       · refine part ?_ hE
         rcases Nat.lt_or_ge i m with h4 | h4
         · exact D.kn_one (settled s₀ (by omega)) (settled i h4) (Or.inl hC) (Or.inl ((D.round i (settled i h4)).confirmed h3))
-        · obtain ⟨⟨R, hR, hRR⟩, hv⟩ := h3
-          rcases armed v ha i h4 (by omega) with low | ⟨X, hX, hCX⟩
-          · exact ht _ _ R ((low.trans (h.climbs v _ _ (by omega))).trans (output_root qr hR)) hRR
-          · exact (hv X hX).elim (fun h1 => ht _ _ X hCX h1) fun h1 => Or.inl (hCX.trans h1)
+        · exact armed v ha i h4 (by omega) _ h3
       · exact part (early (by omega) hw) (hE.trans h3.le)
     by_cases h8 : t = 4 * slotAt t + 5
     · have e' : (q.display r (goldilocks k c committee rank Φ dom q) head).record v t = q.renews r v (slotAt t + 1) 1 ((fun v s => r.record (goldilocks k c committee rank Φ dom q) v s (q.renews r)) v (slotAt t)) := (disp_record v t).trans (ite_eq_left h8)

@@ -98,8 +98,8 @@ This is about `Sleepy` and `Outage`. `Healthy` has not been gone through in this
 
 | Number | Certified | This proof needs |
 | --- | --- | --- |
-| look-back of an outage | `8 k + 6` | about `8 k + 3` |
-| arming lag | `4 k + 6` | `4 k + 4` |
+| look-back of an outage | `8 k + 6` | `8 k - 3` (proved in Lean: `outage_world` asks no more) |
+| arming lag | `4 k + 6` | `4 k + 2` (the same) |
 | look-ahead for committees | 5 | 4 |
 | catch-up | `C` | 11 for readers, 6 for members, 4 for leaders |
 

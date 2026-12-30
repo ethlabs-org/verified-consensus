@@ -258,10 +258,10 @@ def Quick.Live (size : Nat → Set V → Nat) (committee : Nat → Set V) (o : O
       4 * size (s + 1) (o.voters (s + 1) ∩ committee (s + 1)) →
       ∀ v ∈ o.awake s, v ∈ o.awake (s + 1) → q.Shows v (s + 1) Q.block
 
-/-- **Nothing is shown early against a block that was confirmed `k + 1` slots before an outage**, by
+/-- **Nothing is shown early against a block that was confirmed `k` slots before an outage**, by
 any node, during the outage and after it, as long as the slots from `e` on are good. -/
 def Quick.Survives (o : Outcome V B) (k life : Nat) : Prop :=
-  ∀ m e v s C, o.Outage k life m e → s + k + 1 ≤ m → o.confirms v s C →
+  ∀ m e v s C, o.Outage k life m e → s + k ≤ m → o.confirms v s C →
     ∀ s' > s, (∀ i, e ≤ i → i < s' → o.good i) → ∀ w D, q.Shows w s' D → OneChain C D
 
 end

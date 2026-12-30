@@ -91,9 +91,9 @@ theorem shown_has [Ordered r] (hc : Faithful r) {v : V} {i : Nat} (hi : i ≤ r.
   let o' := (quick r).either o
   let d := display r
   d.Guarantees o' ep.k ep.k (outages := False) ∧
-    (∀ m e u i C, o'.Outage ep.k ep.k m e → d.next i + ep.k ≤ m → d.reads u i → d.Shows u i C →
+    (∀ m e u i C, o'.Outage ep.k ep.k m e → d.next i + ep.k ≤ m + 1 → d.reads u i → d.Shows u i C →
       (∀ v j, e < d.slot j → o'.GoodFrom e (d.slot j) → d.reads v j → d.Shows v j C) ∧
-        ∀ v, (∀ s, m ≤ s + ep.k → s ≤ m → v ∈ o'.awake s) → ∀ j, m < d.slot j → d.slot j ≤ e → d.next j ≤ e + 1 → d.reads v j → ∀ D, d.Shows v j D → OneChain C D) ∧
+        ∀ v, (∀ s, m < s + ep.k → s ≤ m → v ∈ o'.awake s) → ∀ j, m < d.slot j → d.slot j ≤ e → d.next j ≤ e + 1 → d.reads v j → ∀ D, d.Shows v j D → OneChain C D) ∧
       ∀ v s C, o.Settled ep.k 0 s → (quick r).Shows v s C → ∀ i, s ≤ d.slot i → d.reads v i → o.Settled ep.k 0 (d.slot i) → d.Shows v i C
 
 /-- **What users see** is safe and has all that was confirmed, from a good start, for any quorum rule. -/

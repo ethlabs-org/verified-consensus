@@ -214,13 +214,13 @@ theorem facts : Facts r (judged σ k c committee rank f K r) (outcome σ k c com
     · exact Or.inr hle
     · refine Or.inl ((R.chain.results s v hv.1 C).1 ⟨hv.2, C, le_rfl, hle, fun i hi => ?_⟩)
       exact (counted R i).all s C ((onTime_iff.1 hs).2 i (Or.inl ⟨v, hv, hi⟩)) hC v (R.chain.before s 2 6 (by omega) hv.1) _ (by omega) (fun x hx => hle.trans (hC x hx)) v 6 _ _ le_rfl (backed_of le_rfl)
-  next s C hs hC hu w hw hready := by
+  next s C hC hu w hw hready := by
     obtain ⟨H, hH, hle⟩ := vote_up R hw
     have hws := R.chain.joined s hw
     refine le_trans ?_ hle
-    rcases hC with ⟨v, hC⟩ | hC
+    rcases hC with ⟨hs, v, hC⟩ | ⟨hs, hC⟩
     · exact stillHead σ sets committee rank r f justified K honest R s hs v C hC hu w hws hready H hH
-    · exact voter_takes R hready hu hH fun hle => all_maj R ⟨hs.1.1, fun e he => (hs.1.2 e he).toOnTime⟩ hC hws hle
+    · exact voter_takes R hready hu hH fun hle => all_maj R (onTime_iff.1 hs) hC hws hle
   bound s w hw := by
     obtain ⟨H, ⟨X, hX, hwalk, -⟩, hle⟩ := vote_up R hw
     refine ⟨?_, fun Y hY => (hX.2 (Or.inr ?_)).trans ((walk_le hwalk).trans hle)⟩

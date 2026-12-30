@@ -124,7 +124,7 @@ theorem ChainWorks.through (h : ChainWorks) (hk : life ≤ k) (hc : Counts size)
     (ha : Λ.writes.Covers k life) (hs : Λ.Keeps r (simple size Λ b)) (hb : Balloting b)
     (hr : r.Follows (simple size Λ b)) : let P := simple size Λ b
       (r.outcome P).Survives k life ∧ ∀ m e v s C, (r.outcome P).Outage k life m e →
-        s + k + 1 ≤ m → r.Confirms P v s C → ∀ s', (r.outcome P).GoodFrom e s' →
+        s + k ≤ m → r.Confirms P v s C → ∀ s', (r.outcome P).GoodFrom e s' →
           ∀ u, ∀ t ≤ s' + 1, ∀ X ∈ r.mayBind P u t, OneChain C X :=
   have c := h.counting V B _ r hc hr
   have ⟨q, _⟩ := h.reads V B _ r rfl c hr

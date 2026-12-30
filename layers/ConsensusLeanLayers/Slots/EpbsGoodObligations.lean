@@ -100,13 +100,17 @@ def LeaderRead : Prop := ∀ [Ordered r] (c W η : Time), Clean r → catchUp r 
 
 /-! ## The certified situations -/
 
-/-- The certified numbers. In an outage the catch-up is the longer one that covers the look-back.
-Who turns faulty within 5 delays counts as faulty already. -/
-noncomputable def lookBack : Time := delays r.2 (epbsAdvert ep).params.η
-/-- See `lookBack`. -/
+/-- The certified look-ahead: who turns faulty within 5 delays counts as faulty already. -/
 noncomputable def lookAhead : Time := delays r.2 (epbsAdvert ep).params.committeeAhead
-/-- See `lookBack`. -/
-noncomputable def longCatchUp : Time := max (catchUp r) (lookBack r - 1)
+
+/-- The certified look-back of an outage, seen from 2 delays into a slot. It counts from 1 delay
+into it, when the slot's votes are cast, so from the later moment it is 1 delay longer. -/
+noncomputable def lookBack : Time := delays r.2 (epbsAdvert ep).params.η + r.1.ΔAC
+/-- The catch-up in an outage, seen from there. It is the longer one that covers the look-back. -/
+noncomputable def longCatchUp : Time :=
+  max (catchUp r) (delays r.2 (epbsAdvert ep).params.η - 1) + r.1.ΔAC
+/-- The look-ahead in an outage, seen from there: 1 delay less than the certified one. -/
+noncomputable def outageAhead : Time := 4 * r.1.ΔAC
 
 /-- **A sleepy run has only good slots**, and the others are few in every slot. The first part is
 what `EngineRuns` asks for besides `Clean`. -/
@@ -125,7 +129,7 @@ def EngineOutageGood : Prop := ∀ T b₀ b₁ : Time,
   Clean r → Outage (epbsAdvert ep) r.2 T b₀ b₁ →
     3 * (honest r)ᶜ.ncard < 2 * Nat.card V ∧ ∃ _ : Ordered r,
       let c := longCatchUp r
-      let W := lookAhead r
+      let W := outageAhead r
       let η := lookBack r
       Today.FewOthers (committee r c W η) (heardRun r c W η) ∧
         ∃ m e, time r (4 * m + 2) ≤ b₀ ∧ b₀ < time r (4 * m + 6) ∧

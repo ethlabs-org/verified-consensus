@@ -81,10 +81,10 @@ theorem readStays (hc : Faithful r) (hF : NoneAlone r) {T b₀ b₁ : Time} (h :
   have hΔ := r.1.ΔAC_pos
   have hk := ep.two_le_k
   obtain ⟨hn, _, few, m, e, -, hm, -, he, hout, fine⟩ := outage_good hc h
-  obtain ⟨⟨h0, hT, h01, -⟩, -⟩ := h
-  have hT : T + ((4 * ep.k + 6 : Nat) : Time) * r.1.ΔAC ≤ b₀ := hT
+  obtain ⟨hT, hb2, -⟩ := outage_world h
+  obtain ⟨⟨h0, -, h01, -⟩, -⟩ := h
   have hTt : T ≤ t := by
-    have := mul_nonneg (Int.natCast_nonneg (4 * ep.k + 6)) hΔ.le
+    have := mul_nonneg (Int.natCast_nonneg (4 * ep.k + 2)) hΔ.le
     linarith
   obtain ⟨R₀, e₀⟩ := ready_reads hc h0 (hTt.trans hz) hv
   obtain ⟨R₁, e₁⟩ := ready_reads hc (h0.trans hTt) hz hw
@@ -100,17 +100,15 @@ theorem readStays (hc : Faithful r) (hF : NoneAlone r) {T b₀ b₁ : Time} (h :
     exact absurd h (not_lt.2 (time_mono (not_lt.1 h1)))
   have add : ∀ a b : Nat, time r (a + b) = time r a + (b : Time) * r.1.ΔAC := fun a b => by unfold time; push_cast; ring
   -- the slots of the two reads
-  have a1 : step r i₀ + (4 * ep.k + 6) < 4 * m + 6 := lt (by rw [add]; linarith)
+  have a1 : step r i₀ + (4 * ep.k + 2) < 4 * m + 6 := lt (by rw [add]; linarith)
   have a2 : 4 * e + 1 + 5 < step r i₁ + 1 := lt (by rw [add]; push_cast; linarith)
   have a3 : e < slotAt (step r i₁) := by unfold slotAt; omega
   have reach : ∀ q ≤ step r i₁, time r q ≤ r.2.horizon := fun q hq => ((time_mono hq).trans s₁.1).trans hz
   have O := hout (reach _ (by omega))
-  obtain ⟨-, S, -⟩ := users_see (c := longCatchUp r) (W := lookAhead r) (η := lookBack r) hc (honest_nonempty hn) hF (by linarith [show lookAhead r = 5 * r.1.ΔAC from rfl]) (.inr (by
-    rw [show lookBack r = ((8 * ep.k + 6 : Nat) : Time) * r.1.ΔAC from rfl]
-    exact mul_le_mul_of_nonneg_right (by exact_mod_cast (by omega : 2 ≤ 8 * ep.k + 6)) hΔ.le)) few
+  obtain ⟨-, S, -⟩ := users_see (c := longCatchUp r) (W := outageAhead r) (η := lookBack r) hc (honest_nonempty hn) hF le_rfl (.inr hb2) few
   have C₀ := shown_read hc R₀.1 R₀.2.2.1
   have C₁ := shown_read hc R₁.1 R₁.2.2.1
-  have key := (S m e v i₀ _ ⟨O.before, O.last, O.short, O.binds, O.stayed⟩ (show step r i₀ / 4 + 1 + ep.k ≤ m by omega) R₀ C₀.1).1 w i₁ a3
+  have key := (S m e v i₀ _ ⟨O.before, O.last, O.short, O.binds, O.stayed⟩ (show step r i₀ / 4 + 1 + ep.k ≤ m + 1 by omega) R₀ C₀.1).1 w i₁ a3
     (fun i h1 h2 => (fine i (.inr h1) (reach _ (by have h2 : i ≤ slotAt (step r i₁) := h2; unfold slotAt at h2; omega))).1) R₁
   exact extends_mono hc ⟨R₁.1, R₁.2.2.1⟩ (C₁.2 key)
 
@@ -120,9 +118,9 @@ theorem persists_of (hc : Faithful r) (hF : NoneAlone r) {T b₀ b₁ : Time} (h
   intro v hv t ht hz w hw
   have h0 : 0 ≤ T := h.1.1
   have hTt : T ≤ t := by
-    have h1 : T + ((4 * ep.k + 6 : Nat) : Time) * r.1.ΔAC ≤ b₀ := h.1.2.1
+    have h1 := (outage_world h).1
     have h2 : b₀ ≤ b₁ := h.1.2.2.1
-    have := mul_nonneg (Int.natCast_nonneg (4 * ep.k + 6)) r.1.ΔAC_pos.le
+    have := mul_nonneg (Int.natCast_nonneg (4 * ep.k + 2)) r.1.ΔAC_pos.le
     linarith [r.1.ΔAC_pos]
   have hv : ReadyRead ep r v T := ⟨h0, hTt.trans hz, hv⟩
   have hw : ReadyRead ep r w t := ⟨h0.trans hTt, hz, hw⟩

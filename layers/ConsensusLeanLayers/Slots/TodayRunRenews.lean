@@ -9,6 +9,7 @@ import ConsensusLeanLayers.Check.LeaderStops
 import ConsensusLeanLayers.Check.NodesPaper
 import ConsensusLeanLayers.Check.TodayCallsStep
 import ConsensusLeanLayers.Slots.EpbsHeard
+import ConsensusLeanLayers.Slots.MapProof
 import ConsensusLeanLayers.Slots.TodayRunAssumed
 import ConsensusLeanLayers.Slots.TodayRunBacked
 import ConsensusLeanLayers.Slots.TodayRunBlocks
@@ -140,7 +141,7 @@ theorem meets_on (hsn : s₀ ≤ n) (hc : Faithful S rho true) (hC : Counted S r
     Optimistic.Link.trim_good (serviceGood hc hW h h1 ((((time_le (by omega)).trans hn').trans h.reached).trans h.service.within))
   have locks : Optimistic.signerLocks S.k S.c com (text S rho hn).rank (text S rho hn).record r.knows q R = Optimistic.signerLocks S.k S.c com (text S rho hn).rank (text S rho hn).record r.knows q r.paper := locks_others
   have others : ∀ s ≥ s₀, 2 * (R.others s).ncard < (com s).ncard := fun s hs => by
-    exact few_reached hc hW (.inl le_rfl) (half h.service) some s (h.ready.trans (time_le (Nat.mul_le_mul_left 4 hs)))
+    exact few_reached hc hW (.inl le_rfl) (World.counts_late (half h.service)) some s (h.ready.trans (time_le (Nat.mul_le_mul_left 4 hs)))
   have G := growing (W := W) (hn := hn) hc hC hW h (hn'.trans h.reached)
   rw [locks]
   refine ⟨runs, fun s => Finset.coe_nonempty.2 (Finset.card_pos.1 (some s)), others, { G with members := fun s x hx => G.members s (hx.imp_right fun h => h.1), signing := { G.signing with } }, fun i h1 h2 => ref.good i (good i h1 h2), ?_⟩
@@ -191,7 +192,7 @@ theorem meets_off (hsn : s₀ ≤ n) (hc : Faithful S rho) (hC : Counted S rho h
     fun s p Q hQ => Framed.leader_stops ((todayBacked_ok _ _ _ _ _ _ _ runs₀).stops (binds hc hC)) runs₀.chain (fun _ _ _ _ h => h) hQ
   refine ⟨runs, fun s => Finset.coe_nonempty.2 (Finset.card_pos.1 (some s)), fun s hs => ?_, Optimistic.Link.direct_ok hV fun b hb => direct_parent hc hb, fun v t b hv p hp => ?_, { G with members := fun s x hx => G.members s (hx.imp_right fun h => h.1), signing := { G.signing with } },
     fun i h1 h2 => ref i (serviceGood hc hW h h1 ((((time_le (by omega)).trans hn').trans h.reached).trans h.service.within)), H, { D with }⟩
-  · exact few_reached hc hW (.inl le_rfl) (half h.service) some s (h.ready.trans (time_le (Nat.mul_le_mul_left 4 hs)))
+  · exact few_reached hc hW (.inl le_rfl) (World.counts_late (half h.service)) some s (h.ready.trans (time_le (Nat.mul_le_mul_left 4 hs)))
   · exact TodayCalls.final_first hV hf hk hc2 hb (fun b p hF v t h => let ⟨t', h1, u, i, h2, b', h3, _, h4⟩ := justified_first hc hC.faulty b p hF v t h; ⟨t', h1, u, i, h2, b', h3, h4⟩) hv hp
 
 /-! ## From paper to nodes -/

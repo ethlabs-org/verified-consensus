@@ -90,7 +90,7 @@ theorem claimed {V B : Type} [Finite V] [PartialOrder B] [OrderBot B] {k c : Nat
     onTime := fun s hs => F.onTime s (g s hs)
     there := fun s hs => F.there s (g s hs)
     met := fun s C D hs => F.met s C D (g s hs)
-    next := fun s C hs => F.next s C (g s hs)
+    next := fun s C hC => F.next s C (hC.imp (fun h => ⟨g s h.1, h.2⟩) id)
     exact := fun s p Q hs hL hl => exact_vote (steps_run R) R.walks (g s hs) hL (leader_steps R hs hl) }
 
 end Consensus.Layers.TodayMessages
